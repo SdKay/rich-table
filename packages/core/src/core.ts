@@ -11,7 +11,9 @@ export { setYamlAdapter, type YamlAdapter } from './yamlAdapter';
 export { readBlock, type BlockRead } from './parser';
 export { CURRENT_TABLE_VERSION };
 export { serializeTable, serializeWorkbook } from './serializer';
+export { spliceBlock };
 export type { StructuralOpV2, WorkbookOpV2, TableModelV2, WorkbookV3, SheetDefV2 };
+export type { AggType, ColumnDefV2, MergeRangeV2, RowDefV2, StyleRuleV2, ViewDefV2 } from './model';
 
 export type RichTableOp = StructuralOpV2 | WorkbookOpV2;
 export type RichTableDoc = TableModelV2 | WorkbookV3;

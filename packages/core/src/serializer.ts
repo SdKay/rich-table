@@ -29,6 +29,9 @@ export function serializeTable(model: TableModelV2): string {
  * output for the same data regardless of what else is in the array.
  */
 export function serializeWorkbook(workbook: WorkbookV3): string {
+	// A workbook has at least one sheet; with none left the block is empty, which every reader takes for a block to start over
+	// in, where `sheets: []` would be read as a block that is not a table at all.
+	if (workbook.sheets.length === 0) return '';
 	// Written as 2, like a single table: a workbook is told apart by its `sheets`, not by a number. A block that says 3
 	// is still read, and is written back as 2.
 	const obj: Record<string, unknown> = { version: 2 };

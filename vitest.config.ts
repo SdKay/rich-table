@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import fs from 'node:fs';
+import path from 'node:path';
 
 // A `.yaml` file imported as a string (the starter templates), as esbuild does with `loader: { '.yaml': 'text' }`.
 const yamlAsText = {
@@ -18,7 +19,13 @@ export default defineConfig({
 		environment: 'node',
 		projects: [
 			{ plugins: [yamlAsText], test: { name: 'core', globals: true, environment: 'node', include: ['packages/core/test/**/*.test.ts'], setupFiles: ['./packages/core/test/setup.ts'] } },
-			{ plugins: [yamlAsText], test: { name: 'render', globals: true, environment: 'node', include: ['packages/render/test/**/*.test.ts'], setupFiles: ['./packages/render/test/setup.ts'] } },
+			{
+				plugins: [yamlAsText],
+				// The render tests set a table up with what the format layer applies and writes (`testSupport`, which is not published), and
+				// read the rest through the entry a user has. Both resolve to the sources, so one copy of the format and one YAML slot run.
+				resolve: { alias: { '@sdkxyx/rich-table-core/internal': path.resolve('packages/core/src/testSupport.ts') } },
+				test: { name: 'render', globals: true, environment: 'node', include: ['packages/render/test/**/*.test.ts'], setupFiles: ['./packages/render/test/setup.ts'] },
+			},
 		],
 	},
 });

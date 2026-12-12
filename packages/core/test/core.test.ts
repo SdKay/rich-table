@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { parse as parseDoc, stringify as stringifyDoc } from 'yaml';
-import { setYamlAdapter, editBlock, findBlocks, applyOp, parse, serialize, isWorkbook, type RichTableOp } from '../src/core';
+import { setYamlAdapter, editBlock, findBlocks, applyOp, parse, serialize, isWorkbook, spliceBlock, type RichTableOp } from '../src/core';
 import { STRUCTURAL_OP_TYPES } from '../src/operations';
 import { setYamlAdapter as restore } from '../src/yamlAdapter';
 
@@ -273,5 +273,26 @@ describe('a block indented under a list item', () => {
 		const note = '- item\n  ```rich-table\n  version: 2\n  columns:\n    - { id: c_a, name: A }\n  rows:\n    - id: r_a\n      cells:\n        c_a: |\n          above\n          ---\n          below\n  ```\n';
 		const doc = parse(findBlocks(note)[0]!.source);
 		expect(!isWorkbook(doc) && doc.rows[0]?.cells['c_a']).toBe('above\n---\nbelow\n');
+	});
+});
+
+describe('spliceBlock, for a host that replaces lines in its own document', () => {
+	const INDENTED = '- item\n\n  ```rich-table\n  ---\n  version: 2\n  columns:\n    - { id: c_a, name: A }\n  rows: []\n  ---\n  ```\n\nafter\n';
+
+	it('writes a block the way editBlock does: the fence\'s indent on every line, the note\'s own line ending', () => {
+		const [b] = findBlocks(INDENTED);
+		const doc = parse(b!.source);
+		applyOp(doc, { type: 'set-col-name', colId: 'c_a', name: 'Renamed' });
+		expect(spliceBlock(INDENTED, b!.start, b!.end, serialize(doc))).toBe(editBlock(INDENTED, { type: 'set-col-name', colId: 'c_a', name: 'Renamed' }));
+	});
+
+	it('keeps CRLF', () => {
+		const crlf = INDENTED.replace(/\n/g, '\r\n');
+		const [b] = findBlocks(crlf);
+		const doc = parse(b!.source);
+		applyOp(doc, { type: 'set-col-name', colId: 'c_a', name: 'R' });
+		const out = spliceBlock(crlf, b!.start, b!.end, serialize(doc));
+		expect(out).toBe(editBlock(crlf, { type: 'set-col-name', colId: 'c_a', name: 'R' }));
+		expect(out).not.toMatch(/[^\r]\n/);
 	});
 });

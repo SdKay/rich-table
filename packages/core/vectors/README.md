@@ -17,4 +17,5 @@ Each file is a list of cases. A case gives the text of a block and what any impl
 - `read`: what the block is. `kind` is `table`, `empty`, `too-new` or `unreadable`; a `too-new` block also gives its `version`.
 - `ops`: operations applied, in order, before writing.
 - `reparsed`: what must be found when the written text is read again. It is compared as a subset: a key that is here must match, a key that is not is not looked at. The text itself is not compared, because the specification lets a writer change key order, quoting and indentation.
+- `written`: the whole text a writer produces, for a case whose requirement is the text itself, such as an empty block. Compared exactly.
 - `absent`: paths that must not be found in the written text, such as `sheets[0].version`. A subset cannot say that a key is missing, so this does.

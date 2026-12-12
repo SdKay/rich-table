@@ -114,5 +114,17 @@
 				}
 			]
 		}
+	},
+	{
+		"name": "deleting the last sheet writes an empty block, not a workbook with no sheets",
+		"spec": "多表工作簿「顶层字段」：`sheets` 至少 1 项；读取与写回「空块」",
+		"input": "version: 2\nsheets:\n  - id: s_a\n    name: Only\n    columns:\n      - { id: c_a, name: A }\n    rows: []\n",
+		"ops": [
+			{
+				"type": "delete-sheet",
+				"sheetId": "s_a"
+			}
+		],
+		"written": ""
 	}
 ]

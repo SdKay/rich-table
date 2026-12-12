@@ -17,6 +17,8 @@ interface Vector {
 	ops?: RichTableOp[];
 	reparsed?: Record<string, unknown>;
 	absent?: string[];
+	/** The whole text a writer produces, for a case whose requirement is the text itself (an empty block). */
+	written?: string;
 }
 
 const DIR = 'packages/core/vectors';
@@ -53,13 +55,18 @@ describe.each(files)('vectors: %s', file => {
 		for (const c of cases) {
 			expect(c.name, 'name').toBeTruthy();
 			expect(c.spec, `${c.name}: spec`).toBeTruthy();
-			expect(c.read ?? c.reparsed ?? c.absent, `${c.name}: expects nothing`).toBeDefined();
+			expect(c.read ?? c.reparsed ?? c.absent ?? c.written, `${c.name}: expects nothing`).toBeDefined();
 		}
 	});
 
 	for (const c of cases) {
 		it(c.name, () => {
 			if (c.read) expect(subset(c.read, readBlock(c.input))).toEqual([]);
+			if (c.written !== undefined) {
+				const doc = parse(c.input);
+				for (const op of c.ops ?? []) applyOp(doc, op);
+				expect(serialize(doc)).toBe(c.written);
+			}
 			if (c.reparsed || c.absent) {
 				const doc = parse(c.input);
 				for (const op of c.ops ?? []) applyOp(doc, op);
