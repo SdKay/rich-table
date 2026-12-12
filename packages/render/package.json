@@ -1,0 +1,86 @@
+{
+	"name": "@sdkxyx/rich-table-render",
+	"version": "0.1.1",
+	"description": "Draw rich-table blocks in a web page, a web view or a static site.",
+	"keywords": [
+		"rich-table",
+		"markdown",
+		"table",
+		"markdown-it",
+		"static-site",
+		"hexo",
+		"vscode",
+		"obsidian"
+	],
+	"homepage": "https://github.com/SdKay/rich-table#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/SdKay/rich-table.git",
+		"directory": "packages/render"
+	},
+	"bugs": {
+		"url": "https://github.com/SdKay/rich-table/issues"
+	},
+	"license": "AGPL-3.0-only",
+	"author": "sdkxyx",
+	"type": "module",
+	"main": "./dist/embed.js",
+	"module": "./dist/embed.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/embed.js"
+		},
+		"./placeholder": {
+			"types": "./dist/placeholder.d.ts",
+			"import": "./dist/placeholder.js",
+			"require": "./dist/placeholder.cjs"
+		},
+		"./host": {
+			"types": "./dist/host.d.ts",
+			"import": "./dist/host.js"
+		},
+		"./host/check": {
+			"types": "./dist/host-check.d.ts",
+			"import": "./dist/host-check.js"
+		},
+		"./assets": {
+			"import": {
+				"types": "./dist/assets.d.ts",
+				"default": "./dist/assets.js"
+			},
+			"require": {
+				"types": "./dist/assets.d.cts",
+				"default": "./dist/assets.cjs"
+			}
+		},
+		"./package.json": "./package.json",
+		"./iife": "./dist/embed.iife.js",
+		"./rich-table.css": "./dist/rich-table.css",
+		"./theme-defaults.css": "./dist/theme-defaults.css"
+	},
+	"files": [
+		"dist"
+	],
+	"sideEffects": [
+		"./src/yaml.ts",
+		"./src/iife.ts",
+		"./dist/embed.iife.js",
+		"**/*.css"
+	],
+	"engines": {
+		"node": ">=18"
+	},
+	"peerDependencies": {
+		"@sdkxyx/rich-table-core": "0.1.1"
+	},
+	"peerDependenciesMeta": {
+		"@sdkxyx/rich-table-core": {
+			"optional": true
+		}
+	},
+	"scripts": {
+		"prepublishOnly": "node build.mjs"
+	}
+}

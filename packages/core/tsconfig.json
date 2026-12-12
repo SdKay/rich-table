@@ -1,0 +1,19 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"declaration": true,
+		"emitDeclarationOnly": true,
+		"inlineSourceMap": false,
+		"inlineSources": false,
+		"outDir": "dist/types",
+		"rootDir": "src",
+		"lib": [
+			"ES2021"
+		]
+	},
+	"include": [
+		"src/core.ts",
+		"src/coreInternal.ts"
+	]
+}

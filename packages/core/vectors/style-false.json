@@ -1,0 +1,20 @@
+[
+	{
+		"name": "bold false on a rule is read and written back",
+		"spec": "样式系统「字段」bold，层叠优先级",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, cells: {} }\nstyles:\n  - { target: c_a, bold: true }\n  - { target: r_a.c_a, bold: false }\n",
+		"reparsed": { "styles": [ { "target": "c_a", "bold": true }, { "target": "r_a.c_a", "bold": false } ] }
+	},
+	{
+		"name": "italic false on a rule is read and written back",
+		"spec": "样式系统「字段」italic，层叠优先级",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, cells: {} }\nstyles:\n  - { target: r_a.c_a, italic: false }\n",
+		"reparsed": { "styles": [ { "target": "r_a.c_a", "italic": false } ] }
+	},
+	{
+		"name": "a rule that holds only false is not dropped",
+		"spec": "样式系统「字段」，一条规则可以只设置其中一个或几个属性",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, cells: {} }\nstyles:\n  - { target: r_a.c_a, bold: false }\n",
+		"reparsed": { "styles": [ { "target": "r_a.c_a", "bold": false } ] }
+	}
+]

@@ -1,0 +1,24 @@
+{
+	"name": "rich-table-packages",
+	"private": true,
+	"description": "Workspace of the Rich Table packages.",
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"workspaces": [
+		"packages/*"
+	],
+	"scripts": {
+		"build": "node packages/core/build.mjs && node packages/render/build.mjs",
+		"test": "vitest run",
+		"test:package": "node --test packages/core/package.test.mjs packages/render/package.test.mjs",
+		"test:package:browser": "node --test packages/render/package.browser.test.mjs"
+	},
+	"devDependencies": {
+		"@playwright/test": "1.62.1",
+		"@types/node": "^22.15.17",
+		"esbuild": "0.28.2",
+		"typescript": "^5.8.3",
+		"vitest": "^4.1.10",
+		"yaml": "^2.9.0"
+	}
+}

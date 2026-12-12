@@ -1,0 +1,19 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"declaration": true,
+		"emitDeclarationOnly": true,
+		"inlineSourceMap": false,
+		"inlineSources": false,
+		"outDir": "dist/types",
+		"rootDir": "src",
+		"types": []
+	},
+	"include": [
+		"src/embed/index.ts",
+		"src/embed/hostTypes.ts",
+		"src/embed/hostCheck.ts",
+		"src/embed/domGlobals.d.ts"
+	]
+}
