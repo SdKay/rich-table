@@ -214,6 +214,43 @@ test('a page can say its own words for a block that is too new or cannot be read
 	} finally { await browser.close(); }
 });
 
+// A page that can write back gives `edit.onChange` and gets the block's new text, whole, after each change the user makes.
+// It never sees an operation: the package applies it, checks it and writes the block, so the page keeps one thing, the text.
+const EDITABLE_BLOCK = '---\nversion: 2\ncolumns:\n  - { id: c_a, name: Item }\n  - { id: c_b, name: When, type: date }\nrows:\n  - { id: r_a, cells: { c_a: Rent, c_b: "2026-07-17" } }\n  - { id: r_b, cells: { c_a: Food, c_b: "2026-07-18" } }\n---';
+
+test('a page that can write back gets the block\'s new text after the user edits a cell, and a date stays a date', async () => {
+	const browser = await chromium.launch();
+	try {
+		const page = await browser.newPage();
+		const errors = [];
+		page.on('pageerror', e => errors.push(e.message.split('\n')[0]));
+		await page.setContent('<!doctype html><html lang="en"><body><div id="host"></div></body></html>');
+		await page.addStyleTag({ path: join(pkg(), 'dist/theme-defaults.css') });
+		await page.addStyleTag({ path: join(pkg(), 'dist/rich-table.css') });
+		await page.addScriptTag({ path: join(pkg(), 'dist/embed.iife.js') });
+		await page.evaluate(async block => {
+			window.__written = [];
+			document.getElementById('host').innerHTML = window.RichTable.placeholderHtml(block, 0);
+			await window.RichTable.mountEmbeds(document, { edit: { onChange: (text, ctx) => { window.__written.push({ text, index: ctx.index }); } } });
+		}, EDITABLE_BLOCK);
+		await page.locator('tbody tr').nth(0).locator('td').nth(0).hover();
+		await page.waitForTimeout(700);
+		await page.locator('tbody tr').nth(0).locator('td').nth(0).click();
+		await page.waitForTimeout(500);
+		await page.keyboard.press('Control+A');
+		await page.keyboard.type('Rent and bills');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => window.__written.length > 0, null, { timeout: 5000 });
+		const written = await page.evaluate(() => window.__written);
+		assert.equal(written[0].index, 0, 'it says which block of the page changed');
+		assert.match(written[0].text, /Rent and bills/, 'the cell holds what was typed');
+		assert.match(written[0].text, /2026-07-17/, 'the date is still text, not a timestamp');
+		assert.match(written[0].text, /Food/, 'the rest of the block is as it was');
+		assert.ok(written[0].text.startsWith('---\n') && written[0].text.trimEnd().endsWith('---'), 'it is a whole block, fences included');
+		assert.deepEqual(errors, []);
+	} finally { await browser.close(); }
+});
+
 // What a page that only reads gets, stated once so the README and the tests say the same: a block is drawn and can be looked at,
 // selected and copied, and nothing in it offers to change the table. The renderer asks `edits.can(...)` before it builds any
 // control that writes, and the embed layer gives it none.

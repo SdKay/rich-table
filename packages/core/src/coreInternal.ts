@@ -5,6 +5,10 @@ export type {
 	AggType, ChoiceOption, ChoiceType, ColumnDefV2, RowDefV2, SheetDefV2, StyleRuleV2, TableModelV2, ViewDefV2, WorkbookV3,
 } from './model';
 export type { BlockLines, BlockNote, ReplaceResult } from './blockNote';
+// The same functions the main entry gives, for the packages that write a table back: the one that checks an operation's ids
+// before it changes anything, and the one that writes the table.
+export { applyOp, isWorkbook, serialize } from './core';
+export type { RichTableDoc, RichTableOp } from './core';
 export type { StructuralOpV2 } from './operations';
 export type { WorkbookOpV2 } from './workbookOperations';
 export type { ResolvedStyleV2, StyleTargetV2 } from './styleTarget';
