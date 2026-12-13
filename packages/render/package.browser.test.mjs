@@ -332,3 +332,88 @@ test('the page example in the README draws a table', async () => {
 		assert.deepEqual(errors, []);
 	} finally { await browser.close(); }
 });
+
+test('a locked block is not offered for editing: clicking a cell opens no editor and the page is told nothing', async () => {
+	const browser = await chromium.launch();
+	try {
+		const page = await browser.newPage();
+		await page.setContent('<!doctype html><html lang="en"><body><div id="host"></div></body></html>');
+		await page.addStyleTag({ path: join(pkg(), 'dist/theme-defaults.css') });
+		await page.addStyleTag({ path: join(pkg(), 'dist/rich-table.css') });
+		await page.addScriptTag({ path: join(pkg(), 'dist/embed.iife.js') });
+		await page.evaluate(async block => {
+			window.__written = [];
+			document.getElementById('host').innerHTML = window.RichTable.placeholderHtml(block, 0);
+			await window.RichTable.mountEmbeds(document, { edit: { onChange: text => { window.__written.push(text); } } });
+		}, EDITABLE_BLOCK.replace('version: 2\n', 'version: 2\nlocked: true\n'));
+		await page.locator('tbody tr').nth(0).locator('td').nth(0).hover();
+		await page.waitForTimeout(700);
+		await page.locator('tbody tr').nth(0).locator('td').nth(0).click();
+		await page.waitForTimeout(600);
+		await page.keyboard.type('x');
+		await page.keyboard.press('Enter');
+		await page.waitForTimeout(500);
+		assert.equal(await page.locator('.bt-editing').count(), 0, 'no editor opened');
+		assert.deepEqual(await page.evaluate(() => window.__written), [], 'the page was told nothing');
+		assert.equal(await page.locator('tbody tr').nth(0).locator('td').nth(0).innerText(), 'Rent', 'the cell is as it was');
+	} finally { await browser.close(); }
+});
+
+test('when the page cannot take a change, the table goes back to what the page holds, not what the user typed', async () => {
+	const browser = await chromium.launch();
+	try {
+		const page = await browser.newPage();
+		await page.setContent('<!doctype html><html lang="en"><body><div id="host"></div></body></html>');
+		await page.addStyleTag({ path: join(pkg(), 'dist/theme-defaults.css') });
+		await page.addStyleTag({ path: join(pkg(), 'dist/rich-table.css') });
+		await page.addScriptTag({ path: join(pkg(), 'dist/embed.iife.js') });
+		await page.evaluate(async block => {
+			window.__asked = 0;
+			document.getElementById('host').innerHTML = window.RichTable.placeholderHtml(block, 0);
+			await window.RichTable.mountEmbeds(document, { edit: { onChange: () => { window.__asked++; return Promise.reject(new Error('the note is read-only')); } } });
+		}, EDITABLE_BLOCK);
+		await page.locator('tbody tr').nth(0).locator('td').nth(0).hover();
+		await page.waitForTimeout(700);
+		await page.locator('tbody tr').nth(0).locator('td').nth(0).click();
+		await page.waitForTimeout(500);
+		await page.keyboard.press('Control+A');
+		await page.keyboard.type('Changed');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => window.__asked > 0, null, { timeout: 5000 });
+		await page.waitForTimeout(800);
+		assert.equal(await page.locator('tbody tr').nth(0).locator('td').nth(0).innerText(), 'Rent', 'the cell shows what the page still holds');
+		assert.equal(await page.locator('.bt-editing').count(), 0, 'no editor is left open on a value that was not kept');
+	} finally { await browser.close(); }
+});
+
+test('in a workbook the change lands on the sheet that is open, and the other sheets are written as they were', async () => {
+	const browser = await chromium.launch();
+	try {
+		const page = await browser.newPage();
+		await page.setContent('<!doctype html><html lang="en"><body><div id="host"></div></body></html>');
+		await page.addStyleTag({ path: join(pkg(), 'dist/theme-defaults.css') });
+		await page.addStyleTag({ path: join(pkg(), 'dist/rich-table.css') });
+		await page.addScriptTag({ path: join(pkg(), 'dist/embed.iife.js') });
+		await page.evaluate(async block => {
+			window.__written = [];
+			document.getElementById('host').innerHTML = window.RichTable.placeholderHtml(block, 0);
+			await window.RichTable.mountEmbeds(document, { edit: { onChange: text => { window.__written.push(text); } } });
+		}, BLOCK);
+		await page.locator('.bt-sheet-tab-label').nth(1).click();
+		await page.waitForFunction(() => document.querySelector('tbody td')?.textContent === 'other');
+		await page.locator('tbody tr').nth(0).locator('td').nth(0).hover();
+		await page.waitForTimeout(700);
+		await page.locator('tbody tr').nth(0).locator('td').nth(0).click();
+		await page.waitForTimeout(500);
+		await page.keyboard.press('Control+A');
+		await page.keyboard.type('second');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => window.__written.length > 0, null, { timeout: 5000 });
+		const text = (await page.evaluate(() => window.__written))[0];
+		assert.match(text, /other|second/, 'the second sheet was written');
+		assert.match(text, /c_a: second/, 'the open sheet holds what was typed');
+		assert.match(text, /2026-07-17/, 'the first sheet is as it was, its date still text');
+		assert.equal((text.match(/id: s_[12]/g) ?? []).length, 2, 'both sheets are still there');
+		assert.ok(!/version: 3/.test(text), 'a workbook is written as version 2, as the format says');
+	} finally { await browser.close(); }
+});
