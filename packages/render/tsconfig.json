@@ -12,6 +12,7 @@
 	},
 	"include": [
 		"src/embed/index.ts",
+		"src/embed/internal.ts",
 		"src/embed/hostTypes.ts",
 		"src/embed/hostCheck.ts",
 		"src/embed/domGlobals.d.ts"

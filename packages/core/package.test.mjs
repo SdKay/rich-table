@@ -10,7 +10,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
-const run = (cmd, args, cwd, opts = {}) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+// Windows has no `npm` that can be spawned without a shell: run npm's own script, which `npm run` names.
+const run = (cmd, args, cwd, opts = {}) => {
+	const [file, argv] = cmd === 'npm' && process.env.npm_execpath ? [process.execPath, [process.env.npm_execpath, ...args]] : [cmd, args];
+	return execFileSync(file, argv, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+};
 
 const BLOCK = '---\nversion: 2\ncolumns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, cells: { c_a: "2026-07-17" } }\n---\n';
 
@@ -32,7 +36,7 @@ test('nothing Obsidian is installed with it, or imported by it', () => {
 	assert.ok(!existsSync(join(project, 'node_modules/obsidian')));
 	const dist = join(project, 'node_modules/@sdkxyx/rich-table-core/dist');
 	for (const file of readdirSync(dist).filter(f => /\.(js|cjs)$/.test(f))) {
-		const text = execFileSync('cat', [join(dist, file)], { encoding: 'utf8' });
+		const text = readFileSync(join(dist, file), 'utf8');
 		assert.ok(!/from\s*["']obsidian["']|require\(["']obsidian["']\)/.test(text), file);
 	}
 });

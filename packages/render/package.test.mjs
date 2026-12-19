@@ -10,7 +10,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
-const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+// Windows has no `npm` that can be spawned without a shell: run npm's own script, which `npm run` names.
+const run = (cmd, args, cwd) => {
+	const [file, argv] = cmd === 'npm' && process.env.npm_execpath ? [process.execPath, [process.env.npm_execpath, ...args]] : [cmd, args];
+	return execFileSync(file, argv, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+};
 
 const BLOCK = '---\nversion: 3\nactive_sheet: s_1\nsheets:\n  - id: s_1\n    name: One\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: "2026-07-17" } }\n  - id: s_2\n    name: Two\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: other } }\n---\n';
 
@@ -29,6 +33,20 @@ test('the package builds, packs and installs into an empty project', () => {
 	writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'consumer', version: '1.0.0', private: true, type: 'module' }));
 	run('npm', ['install', '--no-save', '--no-audit', '--no-fund', '--ignore-scripts', join(project, corePacked), join(project, packed)], project);
 	for (const file of ['dist/embed.js', 'dist/embed.iife.js', 'dist/rich-table.css', 'dist/theme-defaults.css', 'dist/index.d.ts']) assert.ok(existsSync(join(pkg(), file)), file);
+});
+
+// The handoffs between one drawing and the next are module-level: two copies of one would each hold half of them.
+test('the module build and its internal entry share their modules: no source is bundled twice', () => {
+	const dist = join(pkg(), 'dist');
+	const seen = new Map();
+	const scripts = readdirSync(dist).filter(f => f === 'embed.js' || f === 'internal.js' || /^chunk-.*\.js$/.test(f));
+	for (const file of scripts) {
+		for (const [, source] of readFileSync(join(dist, file), 'utf8').matchAll(/^\/\/ (\S*src\/\S+\.ts)\r?$/gm)) {
+			assert.ok((seen.get(source) ?? file) === file, `${source} is in both ${seen.get(source)} and ${file}`);
+			seen.set(source, file);
+		}
+	}
+	assert.ok([...seen.keys()].some(s => s.endsWith('src/renderEditHandoff.ts')), 'the sources are named in the build, or this proves nothing');
 });
 
 test('nothing Obsidian is installed with it, or named by it', () => {

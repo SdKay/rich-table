@@ -19,8 +19,9 @@ const shared = { bundle: true, platform: 'browser', target: 'chrome120', logLeve
 const noWarnings = (name, result) => { if (result.warnings.length) throw new Error(`${name}: ${result.warnings.map(w => w.text).join('; ')}`); };
 
 // The module build: no YAML reader and no language source inside, the host installs both. The format is the core package's: the host that installs this package installs that one too, so a page that uses both
-// reads one copy of the format and one YAML slot. (The script build below carries it, because a plain page has no other file.)
-const esm = await build({ ...shared, entryPoints: [join(src, 'embed/index.ts')], format: 'esm', outfile: join(dist, 'embed.js'), external: ['@sdkxyx/rich-table-core/internal'] });
+// reads one copy of the format and one YAML slot. It splits what its entries share, so `./internal` and the main entry
+// read one copy of the renderer's module state. (The script build below carries it, because a plain page has no other file.)
+const esm = await build({ ...shared, entryPoints: { embed: join(src, 'embed/index.ts'), internal: join(src, 'embed/internal.ts') }, format: 'esm', splitting: true, outdir: dist, external: ['@sdkxyx/rich-table-core/internal'] });
 // The checks a host runs on its own `Host`, in its own browser tests.
 const hostCheck = await build({ ...shared, entryPoints: [join(src, 'embed/hostCheck.ts')], format: 'esm', outfile: join(dist, 'host-check.js') });
 // The placeholder alone, for the host's own build step (a static-site generator, a Markdown pipeline): a few lines of
@@ -53,6 +54,7 @@ function addExtensions(dir) {
 }
 addExtensions(join(dist, 'types'));
 writeFileSync(join(dist, 'index.d.ts'), "export * from './types/embed/index.js';\n");
+writeFileSync(join(dist, 'internal.d.ts'), "export * from './types/embed/internal.js';\n");
 writeFileSync(join(dist, 'host.d.ts'), "export * from './types/embed/hostTypes.js';\n");
 writeFileSync(join(dist, 'host.js'), 'export {};\n');
 writeFileSync(join(dist, 'host-check.d.ts'), "export * from './types/embed/hostCheck.js';\n");

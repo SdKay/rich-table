@@ -5,8 +5,10 @@
  */
 export { EMBED_CLASS, EMBED_SOURCE_ATTR, EMBED_INDEX_ATTR, encodeSource, decodeSource, placeholderHtml, findEmbeds, richTableFence } from './placeholder';
 export type { FoundEmbed, FenceOptions } from './placeholder';
-export { createDefaultHost, createScope } from './defaultHost';
-export type { DefaultHostOptions, EndableScope } from './defaultHost';
+export { createDefaultHost } from './defaultHost';
+export type { DefaultHostOptions } from './defaultHost';
+export { createScope } from '../scope';
+export type { EndableScope } from '../scope';
 export { installDomExtensions } from './domExtensions';
 export { installThemeFromPage } from './themeFromPage';
 export type { ThemeFromPageOptions } from './themeFromPage';

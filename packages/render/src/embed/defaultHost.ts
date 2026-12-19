@@ -1,4 +1,4 @@
-import type { Host, HostMenu, MenuItemSpec, Scope } from '../host';
+import type { Host, HostMenu, MenuItemSpec } from '../host';
 import { renderBasicMarkdown } from './basicMarkdown';
 import { ICONS } from './icons';
 
@@ -100,22 +100,5 @@ export function createDefaultHost(options: DefaultHostOptions = {}): Host {
 		}),
 		renderMarkdown: options.renderMarkdown ?? ((markdown, el) => { renderBasicMarkdown(markdown, el); return Promise.resolve(); }),
 		icon: options.icon ?? ((el, name) => drawIcon(doc, el, name)),
-	};
-}
-
-/** What ends with one table: the page calls `end()` when it removes the table. */
-export interface EndableScope extends Scope {
-	end(): void;
-}
-
-export function createScope(): EndableScope {
-	const cleanups: Array<() => void> = [];
-	return {
-		register: cleanup => { cleanups.push(cleanup); },
-		registerDomEvent: (target, type, handler) => {
-			target.addEventListener(type, handler as EventListener);
-			cleanups.push(() => target.removeEventListener(type, handler as EventListener));
-		},
-		end: () => { for (const cleanup of cleanups.splice(0).reverse()) cleanup(); },
 	};
 }

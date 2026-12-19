@@ -13,7 +13,11 @@ import { build } from 'esbuild';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
-const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+// Windows has no `npm` that can be spawned without a shell: run npm's own script, which `npm run` names.
+const run = (cmd, args, cwd) => {
+	const [file, argv] = cmd === 'npm' && process.env.npm_execpath ? [process.execPath, [process.env.npm_execpath, ...args]] : [cmd, args];
+	return execFileSync(file, argv, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+};
 
 const BLOCK = '---\nversion: 3\nactive_sheet: s_1\nsheets:\n  - id: s_1\n    name: One\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: "2026-07-17" } }\n  - id: s_2\n    name: Two\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: other } }\n---\n';
 
@@ -102,6 +106,44 @@ test('the YAML reader installed through the core package is the one the drawing 
 		await page.addScriptTag({ path: join(project, 'one-slot.bundle.js') });
 		await page.evaluate(block => window.draw(block), BLOCK);
 		assert.equal(await page.locator('tbody td').first().innerText(), '2026-07-17');
+		assert.deepEqual(errors, []);
+	} finally { await browser.close(); }
+});
+
+test('a page that is not Obsidian can hand a drawing over to the one that replaces it, through the internal entry', async () => {
+	writeFileSync(join(project, 'handover.mjs'), `
+		import { installDomExtensions } from '@sdkxyx/rich-table-render';
+		import { saveForRebuild, injectSaved, commitDrawing, applyThemeClass, forgetRebuild, savedFor } from '@sdkxyx/rich-table-render/internal';
+		installDomExtensions();
+		window.handOver = () => {
+			const old = document.createElement('div');
+			old.innerHTML = '<div class="bt-render-root bt-theme-grid"><span contenteditable="true">draft</span></div>';
+			const root = old.firstChild;
+			applyThemeClass(root, 'academic');
+			saveForRebuild(old, root, 'k');
+			const next = document.body.appendChild(document.createElement('div'));
+			injectSaved(next, 'k');
+			const standIn = next.innerHTML;
+			const drawn = createDiv();
+			drawn.createDiv({ cls: 'bt-render-root', text: 'new' });
+			const swaps = [];
+			commitDrawing(next, drawn, 'k', { begin: () => swaps.push('begin'), end: () => swaps.push('end') });
+			forgetRebuild('k');
+			return { standIn, after: next.textContent, swaps, kept: savedFor('k') !== undefined };
+		};
+	`);
+	await build({ entryPoints: [join(project, 'handover.mjs')], outfile: join(project, 'handover.bundle.js'), bundle: true, format: 'iife', platform: 'browser', absWorkingDir: project, logLevel: 'silent' });
+	const browser = await chromium.launch();
+	try {
+		const page = await browser.newPage();
+		const errors = [];
+		page.on('pageerror', e => errors.push(e.message.split('\n')[0]));
+		await page.setContent('<!doctype html><body></body>');
+		await page.addScriptTag({ path: join(project, 'handover.bundle.js') });
+		assert.deepEqual(await page.evaluate(() => window.handOver()), {
+			standIn: '<div class="bt-render-root bt-theme-academic"><span contenteditable="false">draft</span></div>',
+			after: 'new', swaps: ['begin', 'end'], kept: false,
+		});
 		assert.deepEqual(errors, []);
 	} finally { await browser.close(); }
 });

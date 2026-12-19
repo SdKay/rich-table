@@ -37,6 +37,10 @@
 			"import": "./dist/placeholder.js",
 			"require": "./dist/placeholder.cjs"
 		},
+		"./internal": {
+			"types": "./dist/internal.d.ts",
+			"import": "./dist/internal.js"
+		},
 		"./host": {
 			"types": "./dist/host.d.ts",
 			"import": "./dist/host.js"

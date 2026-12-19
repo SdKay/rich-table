@@ -12,7 +12,8 @@ import { renderSheetTabBar, tabBarContainer } from '../renderSheetTabs';
 import { settleRenderedTables } from '../renderAutofit';
 import { t, tableVersionTooHighMsg } from '../i18n';
 import { CURRENT_TABLE_VERSION } from '@sdkxyx/rich-table-core/internal';
-import { createDefaultHost, createScope, type DefaultHostOptions, type EndableScope } from './defaultHost';
+import { createDefaultHost, type DefaultHostOptions } from './defaultHost';
+import { createScope, type EndableScope } from '../scope';
 import { installDomExtensions } from './domExtensions';
 import { findEmbeds } from './placeholder';
 
