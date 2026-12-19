@@ -1,0 +1,20 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"declaration": true,
+		"emitDeclarationOnly": true,
+		"inlineSourceMap": false,
+		"inlineSources": false,
+		"outDir": "dist/types",
+		"rootDir": "..",
+		"types": [],
+		"lib": ["ES2023", "DOM"]
+	},
+	"include": [
+		"src/index.ts",
+		"src/internal.ts",
+		"../render/src/embed/domGlobals.d.ts",
+		"src/yamlText.d.ts"
+	]
+}

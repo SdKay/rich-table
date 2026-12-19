@@ -241,7 +241,7 @@ test('installed alone, the package brings no core package and the script and the
 // What is published cannot be changed, and the page on npm is all a reader has: no repository to look in, no neighbouring
 // folder to follow a link to, no scripts to run. A README that sends them there is wrong for good.
 test('the READMEs send a reader only where a reader of the npm page can go', () => {
-	for (const name of ['core', 'render']) {
+	for (const name of ['core', 'render', 'editor']) {
 		const readme = readFileSync(join(here, '..', name, 'README.md'), 'utf8');
 		const prose = readme.replace(/```[\s\S]*?```/g, '');
 		assert.ok(!/\]\(\.{1,2}\//.test(prose), `${name}: a relative link is dead on npm`);
@@ -251,7 +251,7 @@ test('the READMEs send a reader only where a reader of the npm page can go', () 
 });
 
 test('every file the package.json promises is in the package, and the build that made them is the one a publish runs', () => {
-	for (const name of ['core', 'render']) {
+	for (const name of ['core', 'render', 'editor']) {
 		const dir = join(here, '..', name);
 		const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
 		assert.equal(pkg.scripts?.prepublishOnly, 'node build.mjs', `${name}: a publish builds first, so a failed build stops it`);

@@ -26,6 +26,15 @@ export default defineConfig({
 				resolve: { alias: { '@sdkxyx/rich-table-core/internal': path.resolve('packages/core/src/testSupport.ts') } },
 				test: { name: 'render', globals: true, environment: 'node', include: ['packages/render/test/**/*.test.ts'], setupFiles: ['./packages/render/test/setup.ts'] },
 			},
+			{
+				plugins: [yamlAsText],
+				// The editing tests read both packages from their sources, for the same reason.
+				resolve: { alias: {
+					'@sdkxyx/rich-table-core/internal': path.resolve('packages/core/src/testSupport.ts'),
+					'@sdkxyx/rich-table-render/internal': path.resolve('packages/render/src/embed/internal.ts'),
+				} },
+				test: { name: 'editor', globals: true, environment: 'node', include: ['packages/editor/test/**/*.test.ts'], setupFiles: ['./packages/render/test/setup.ts'] },
+			},
 		],
 	},
 });

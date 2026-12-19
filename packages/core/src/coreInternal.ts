@@ -26,3 +26,10 @@ export type { YamlAdapter } from './yamlAdapter';
 // The fields a tasks column can show, which the format needs to name and align a new column of one.
 export { DEFAULT_TASK_FIELDS, TASK_FIELDS, fieldById } from './tasks/taskFields';
 export type { TaskField } from './tasks/taskFields';
+// For the package that edits a table.
+export { blockLinesAfter, spliceBlock } from './blockSplice';
+export { genId } from './idGen';
+export { applyStructuralOpV2 } from './operations';
+export { parseTable } from './parser';
+export { serializeTable, serializeWorkbook } from './serializer';
+export { applyWorkbookOp, isWorkbookOp } from './workbookOperations';

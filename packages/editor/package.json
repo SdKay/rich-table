@@ -1,0 +1,54 @@
+{
+	"name": "@sdkxyx/rich-table-editor",
+	"version": "0.1.1",
+	"description": "Edit rich-table blocks in a web page or a web view, and write them back to the note.",
+	"keywords": [
+		"rich-table",
+		"markdown",
+		"table",
+		"editor",
+		"vscode",
+		"obsidian",
+		"joplin"
+	],
+	"homepage": "https://github.com/SdKay/rich-table#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/SdKay/rich-table.git",
+		"directory": "packages/editor"
+	},
+	"bugs": {
+		"url": "https://github.com/SdKay/rich-table/issues"
+	},
+	"license": "AGPL-3.0-only",
+	"author": "sdkxyx",
+	"type": "module",
+	"main": "./dist/editor.js",
+	"module": "./dist/editor.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/editor.js"
+		},
+		"./internal": {
+			"types": "./dist/internal.d.ts",
+			"import": "./dist/internal.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"dist"
+	],
+	"sideEffects": false,
+	"engines": {
+		"node": ">=18"
+	},
+	"peerDependencies": {
+		"@sdkxyx/rich-table-core": "0.1.1",
+		"@sdkxyx/rich-table-render": "0.1.1"
+	},
+	"scripts": {
+		"prepublishOnly": "node build.mjs"
+	}
+}
