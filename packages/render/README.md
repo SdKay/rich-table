@@ -52,6 +52,8 @@ setLanguageSource(() => 'en');
 
 The module build carries no YAML library: install `yaml` and give it the `core` schema, because the default one turns a date into a timestamp. Without an adapter, mounting throws.
 
+A block can take its rows from a file (`xlsxSource`). Pass `load` to `mountEmbeds` to get them: `@sdkxyx/rich-table-xlsx` has `xlsxLoader(files)`. Without it such a block is shown as a note saying where its rows are.
+
 ## Write a host
 
 A host is the app a page's tables are drawn in. The renderer asks it for what only the app can do (a menu, an icon, Markdown drawn as the app draws it); the package ships `createDefaultHost()` for a page with nothing of its own. A host that has more implements `Host`:

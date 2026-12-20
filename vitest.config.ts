@@ -35,6 +35,14 @@ export default defineConfig({
 				} },
 				test: { name: 'editor', globals: true, environment: 'node', include: ['packages/editor/test/**/*.test.ts'], setupFiles: ['./packages/render/test/setup.ts'] },
 			},
+			{
+				plugins: [yamlAsText],
+				resolve: { alias: {
+					'@sdkxyx/rich-table-core/internal': path.resolve('packages/core/src/testSupport.ts'),
+					'@sdkxyx/rich-table-render/internal': path.resolve('packages/render/src/embed/internal.ts'),
+				} },
+				test: { name: 'xlsx', globals: true, environment: 'node', include: ['packages/xlsx/test/**/*.test.ts'], setupFiles: ['./packages/render/test/setup.ts'] },
+			},
 		],
 	},
 });

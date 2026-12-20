@@ -45,6 +45,12 @@ export interface MountOptions extends DefaultHostOptions {
 	/** The block's place among the note's blocks; `mountEmbeds` sets it from the placeholder. */
 	index?: number;
 	/**
+	 * Gets the table of a block whose rows are not in the note (`xlsxSource`): `@sdkxyx/rich-table-xlsx` has one that reads
+	 * the file. Null when the page has nothing for this kind of block, which is then shown as a banner; what is loaded is
+	 * shown and not edited. A throw is a failed drawing (`failed`).
+	 */
+	load?(table: TableModelV2, sourcePath: string): Promise<TableModelV2 | WorkbookV3 | null>;
+	/**
 	 * Draws again the blocks whose last drawing failed. Off by default: a failed block is shown as a banner, and a page that
 	 * mounts again on every change to itself (a banner is a change) would otherwise fail and draw again without end.
 	 */
@@ -117,13 +123,27 @@ export async function mountEmbed(el: HTMLElement, source: string, options: Mount
 	const registry = () => new ChoiceRegistry([]);
 	const sourcePath = options.sourcePath ?? '';
 
+	// The rows of a whole block can come from elsewhere; a sheet of a workbook cannot be backed by a file.
+	let loaded = false;
+	if (options.load && !('sheets' in doc) && !rowsAreInTheNote(doc)) {
+		try {
+			const table = await options.load(doc, sourcePath);
+			if (table) { doc = table; sheets = sheetsOf(doc); activeId = activeIdOf(doc); loaded = true; }
+		} catch (err) {
+			console.error('Rich Table: the rows of a block could not be loaded.', err);
+			failed = true;
+			showBanner(el, host, 'alert-triangle', t('embedDrawFailed'), err instanceof Error ? err.message : undefined, source);
+			return result;
+		}
+	}
+
 	/**
 	 * What the user may change. An operation is applied to a copy, so one that is refused (an id the table does not have)
 	 * leaves the table as it was; the new text is given to the page, and only when the page has taken it is it kept.
 	 */
 	const editsFor = (sheet: SheetDefV2) => {
 		const edit = options.edit;
-		if (!edit || sheet.locked) return undefined;
+		if (!edit || loaded || sheet.locked) return undefined;
 		const write = (op: TableOp) => { void change(op); };
 		// The page has no reading view and no lock to toggle from here: a table that is not locked takes every change to its
 		// content, structure and look, and moves between sheets.
@@ -175,7 +195,7 @@ export async function mountEmbed(el: HTMLElement, source: string, options: Mount
 			});
 		};
 		try {
-			if (hasOwnRows(sheet)) {
+			if (loaded || hasOwnRows(sheet)) {
 				await renderTable(sheet, registry, body, host, scope, sourcePath, { forceStatusBarPinned: sheets.length > 1, edits: editsFor(sheet) });
 				if (mine !== generation) return;
 				tabs();

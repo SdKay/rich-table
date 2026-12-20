@@ -1,0 +1,64 @@
+{
+	"name": "@sdkxyx/rich-table-xlsx",
+	"version": "0.1.1",
+	"description": "Show and edit rich-table blocks whose rows come from an .xlsx file.",
+	"keywords": [
+		"rich-table",
+		"markdown",
+		"table",
+		"xlsx",
+		"excel",
+		"vscode",
+		"joplin",
+		"obsidian"
+	],
+	"homepage": "https://github.com/SdKay/rich-table#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/SdKay/rich-table.git",
+		"directory": "packages/xlsx"
+	},
+	"bugs": {
+		"url": "https://github.com/SdKay/rich-table/issues"
+	},
+	"license": "AGPL-3.0-only",
+	"author": "sdkxyx",
+	"type": "module",
+	"main": "./dist/xlsx.js",
+	"module": "./dist/xlsx.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/xlsx.js"
+		},
+		"./source": {
+			"types": "./dist/source.d.ts",
+			"import": "./dist/source.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"dist"
+	],
+	"sideEffects": false,
+	"engines": {
+		"node": ">=18"
+	},
+	"dependencies": {
+		"@office-kit/xlsx": "^0.11.1"
+	},
+	"peerDependencies": {
+		"@sdkxyx/rich-table-core": "0.1.1",
+		"@sdkxyx/rich-table-editor": "0.1.1",
+		"@sdkxyx/rich-table-render": "0.1.1"
+	},
+	"peerDependenciesMeta": {
+		"@sdkxyx/rich-table-editor": {
+			"optional": true
+		}
+	},
+	"scripts": {
+		"prepublishOnly": "node build.mjs"
+	}
+}

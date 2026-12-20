@@ -8,10 +8,10 @@
 		"packages/*"
 	],
 	"scripts": {
-		"build": "node packages/core/build.mjs && node packages/render/build.mjs && node packages/editor/build.mjs",
+		"build": "node packages/core/build.mjs && node packages/render/build.mjs && node packages/editor/build.mjs && node packages/xlsx/build.mjs",
 		"test": "vitest run",
 		"test:package": "node --test --test-concurrency=1 packages/core/package.test.mjs packages/render/package.test.mjs packages/editor/package.test.mjs",
-		"test:package:browser": "node --test --test-concurrency=1 packages/render/package.browser.test.mjs packages/editor/package.browser.test.mjs"
+		"test:package:browser": "node --test --test-concurrency=1 packages/render/package.browser.test.mjs packages/editor/package.browser.test.mjs packages/xlsx/package.browser.test.mjs"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.62.1",

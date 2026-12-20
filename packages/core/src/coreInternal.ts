@@ -2,7 +2,7 @@
 // how a table is parsed and written, how an operation is applied, how a style target is read, how cells compare. It is
 // versioned with those packages and may change with them; a program that only reads and writes blocks wants the main entry.
 export type {
-	AggType, ChoiceOption, ChoiceType, ColumnDefV2, RowDefV2, SheetDefV2, StyleRuleV2, TableModelV2, ViewDefV2, WorkbookV3,
+	AggType, ChoiceOption, ChoiceType, ColumnDefV2, MergeRangeV2, RowDefV2, SheetDefV2, StyleRuleV2, TableModelV2, ViewDefV2, WorkbookV3,
 } from './model';
 export type { BlockLines, BlockNote, ReplaceResult } from './blockNote';
 // The same functions the main entry gives, for the packages that write a table back: the one that checks an operation's ids
