@@ -30,6 +30,8 @@ export type { EndableScope } from '../scope';
 export { tableEdits } from '../tableEdits';
 export type { TableOp, TableOpType } from '../tableEdits';
 export { displayTheme } from '../themes';
+export type { Editing } from './mount';
+export { rowsAreInTheNote } from '../sourceFields';
 // For the package that reads a table's rows from a file.
 export { fmt, sheetFallbackName } from '../i18n';
 export { rowSpace } from '../rowSpace';

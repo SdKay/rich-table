@@ -7,3 +7,5 @@ export type { BlockControllerDeps, BlockControllerOptions } from './blockControl
 // Put into the new block's empty container before it is drawn, so the page does not jump after a write.
 export { injectSaved, forgetRebuild } from '@sdkxyx/rich-table-render/internal';
 export type { BlockSettings, Surface } from './blockSettings';
+export { editable } from './editable';
+export type { EditableOptions } from './editable';

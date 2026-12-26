@@ -2,7 +2,7 @@
 
 Draw [Rich Table](https://github.com/SdKay/rich-table) blocks in a web page, a web view or a static site. A block is a fenced code block with the language `rich-table`; the page's Markdown pipeline leaves a placeholder where it was, and this package draws the table into it.
 
-This is the **read-only** package: a block is drawn and can be looked at, selected and copied from. It never writes back to the note. A page that edits needs a later version.
+On its own this package only shows tables: a block is drawn and can be looked at, selected and copied from, and nothing writes to the note. To let a user change the tables, add `@sdkxyx/rich-table-editor` and pass `edit: editable({ onChange })` to `mountEmbeds`.
 
 ## Install
 

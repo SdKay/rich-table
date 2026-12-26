@@ -3,9 +3,7 @@ import { addBlockBanner, type BannerIcon } from '../blockBanner';
 import { rowsAreInTheNote } from '../sourceFields';
 import type { SheetDefV2, TableModelV2, WorkbookV3 } from '@sdkxyx/rich-table-core/internal';
 import { ChoiceRegistry } from '../choiceRegistry';
-import { applyOp, isWorkbook, parseSource, readBlock, serialize, type RichTableOp } from '@sdkxyx/rich-table-core/internal';
-import { tableEdits, type TableOp } from '../tableEdits';
-import { effectOfType } from '../opEffect';
+import { parseSource, readBlock } from '@sdkxyx/rich-table-core/internal';
 import { hasYamlAdapter } from '@sdkxyx/rich-table-core/internal';
 import { renderTable } from '../renderer';
 import { renderSheetTabBar, tabBarContainer } from '../renderSheetTabs';
@@ -20,7 +18,8 @@ import { findEmbeds } from './placeholder';
 /**
  * Draws the blocks a host has left in a page. The host's pipeline writes a placeholder for each ` ```rich-table `
  * fence (placeholder.ts); this finds them and draws a table into each, with the tab bar for a workbook. It draws; a page
- * that can write back passes `edit`, and then the user can change the table too.
+ * that can write back passes `edit`, which holds each block instead (`@sdkxyx/rich-table-editor`), and then the user can
+ * change the table too.
  */
 export interface MountOptions extends DefaultHostOptions {
 	/** A whole `Host`, when the page has one; replaces the default built from the other options. */
@@ -29,19 +28,8 @@ export interface MountOptions extends DefaultHostOptions {
 	sourcePath?: string;
 	/** Installs the element helpers the renderer needs before drawing; on by default. Turn it off if the page has them. */
 	installDomExtensions?: boolean;
-	/**
-	 * Lets the user change the tables. The package applies each change, checks it, and gives the page the block's whole new
-	 * text, fences included; the page never sees an operation, and keeps one thing, the text, in whatever it stores notes in.
-	 * A block that is locked (`locked: true`), or whose rows come from elsewhere, is not offered for editing.
-	 */
-	edit?: {
-		/**
-		 * Called after each change with the block's new text. `index` is the block's place among the note's blocks, as the page
-		 * wrote it in the placeholder (`placeholderHtml(source, index)`). If it throws or its promise rejects, the change is
-		 * undone on screen and the block is drawn as it was.
-		 */
-		onChange(text: string, context: { index: number | undefined }): void | Promise<void>;
-	};
+	/** Lets the user change the tables: `editable({ onChange })` of `@sdkxyx/rich-table-editor`. */
+	edit?: Editing;
 	/** The block's place among the note's blocks; `mountEmbeds` sets it from the placeholder. */
 	index?: number;
 	/**
@@ -65,6 +53,17 @@ export interface MountOptions extends DefaultHostOptions {
 		/** A block that is not a table this package reads. */
 		unreadable?: () => string;
 	};
+}
+
+/** What holds a block that can be edited, in place of the drawing done here. */
+export interface Editing {
+	mount(element: HTMLElement, source: string, context: {
+		host: Host;
+		sourcePath: string;
+		/** The block's place among the note's blocks, as the page wrote it in the placeholder. */
+		index: number | undefined;
+		messages: MountOptions['messages'];
+	}): Promise<Mounted>;
 }
 
 export interface Mounted {
@@ -111,6 +110,13 @@ export async function mountEmbed(el: HTMLElement, source: string, options: Mount
 
 	// A host's mistake, not a block's: it is thrown, so that it is found, and not drawn as a block that cannot be read.
 	if (!hasYamlAdapter()) throw new Error('Rich Table: no YAML reader is installed. Call setYamlAdapter() before mounting a block, or use the script build, which brings one.');
+	if (options.edit) {
+		// A block whose rows the page only knows how to load is shown that way; every other block is held for editing.
+		const held = options.load && readBlock(source).kind === 'table' ? parseSource(source) : null;
+		if (!held || 'sheets' in held || rowsAreInTheNote(held)) {
+			return options.edit.mount(el, source, { host, sourcePath: options.sourcePath ?? '', index: options.index, messages: options.messages });
+		}
+	}
 	const read = readBlock(source);
 	// An empty block has nothing to show to a reader; the Obsidian block offers a starter table, which is editing.
 	if (read.kind === 'empty') { el.replaceChildren(); return result; }
@@ -137,46 +143,6 @@ export async function mountEmbed(el: HTMLElement, source: string, options: Mount
 		}
 	}
 
-	/**
-	 * What the user may change. An operation is applied to a copy, so one that is refused (an id the table does not have)
-	 * leaves the table as it was; the new text is given to the page, and only when the page has taken it is it kept.
-	 */
-	const editsFor = (sheet: SheetDefV2) => {
-		const edit = options.edit;
-		if (!edit || loaded || sheet.locked) return undefined;
-		const write = (op: TableOp) => { void change(op); };
-		// The page has no reading view and no lock to toggle from here: a table that is not locked takes every change to its
-		// content, structure and look, and moves between sheets.
-		return tableEdits(() => true, effect => effect !== 'state', write);
-	};
-	let changing: Promise<void> = Promise.resolve();
-	const change = (op: TableOp): Promise<void> => {
-		changing = changing.then(async () => {
-			const edit = options.edit;
-			if (!edit) return;
-			const next = structuredClone(doc);
-			try {
-				applyOp(next, { ...(op as RichTableOp), ...(isWorkbook(next) ? { sheetId: activeId } : {}) });
-			} catch (err) {
-				console.error('Rich Table: a change was refused.', err);
-				await draw();
-				return;
-			}
-			try {
-				await edit.onChange(serialize(next), { index: options.index });
-			} catch (err) {
-				console.error('Rich Table: the page could not take a change; the table is drawn as it was.', err);
-				await draw();
-				return;
-			}
-			doc = next;
-			sheets = sheetsOf(doc);
-			if (!sheets.some(x => x.id === activeId)) activeId = activeIdOf(doc);
-			await draw();
-		});
-		return changing;
-	};
-
 	const draw = async () => {
 		const mine = ++generation;
 		release();
@@ -196,7 +162,7 @@ export async function mountEmbed(el: HTMLElement, source: string, options: Mount
 		};
 		try {
 			if (loaded || hasOwnRows(sheet)) {
-				await renderTable(sheet, registry, body, host, scope, sourcePath, { forceStatusBarPinned: sheets.length > 1, edits: editsFor(sheet) });
+				await renderTable(sheet, registry, body, host, scope, sourcePath, { forceStatusBarPinned: sheets.length > 1 });
 				if (mine !== generation) return;
 				tabs();
 				// What the drawing could not do while detached: the fixes that read the table's real layout. Every host needs

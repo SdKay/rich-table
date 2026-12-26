@@ -15,6 +15,7 @@ import { BUILTIN_TEMPLATES } from './templates/index';
 import { pick } from '@sdkxyx/rich-table-render/internal';
 import type { SourceHost, SourceKind } from './blockSource';
 import { SourceHolder } from './sourceHolder';
+import { unsupportedSourceKind } from './unsupportedSource';
 import { addBlockBanner } from '@sdkxyx/rich-table-render/internal';
 import { t, tableVersionTooHighMsg } from '@sdkxyx/rich-table-render/internal';
 import { CURRENT_TABLE_VERSION } from '@sdkxyx/rich-table-core/internal';
@@ -84,6 +85,11 @@ export interface BlockControllerDeps {
 	afterCommit: () => void;
 	/** Offers the way to the page where a newer version is found, for a block saved by one; none when the host has no such page. */
 	openStore?: () => void;
+	/** The words of the banners for a block that cannot be drawn, for a host where "upgrade the plugin" is not the thing to say. */
+	messages?: {
+		tooNew?: (found: number, supported: number) => string;
+		unreadable?: () => string;
+	};
 }
 
 /** What only the host can say; everything else it may leave to the default. */
@@ -146,7 +152,8 @@ export class BlockController {
 			queueCell: (op) => this.handleStructuralOp(op),
 			chainWrite: (write) => this.writes.chain(write),
 		};
-		this.sources = new SourceHolder(deps.sourceKinds, this.sourceHost);
+		// Last, so it stands only for a block no kind of the host's takes.
+		this.sources = new SourceHolder([...deps.sourceKinds, unsupportedSourceKind(deps.host, deps.source)], this.sourceHost);
 	}
 
 	/**
@@ -303,7 +310,7 @@ export class BlockController {
 		if (read.kind === 'too-new' || read.kind === 'unreadable') {
 			const too = read.kind === 'too-new';
 			addBlockBanner(tmp, this.deps.host, too ? 'arrow-up-circle' : 'file-question',
-				too ? tableVersionTooHighMsg(read.version, CURRENT_TABLE_VERSION) : t('blockUnreadable'), {
+				too ? (this.deps.messages?.tooNew ?? tableVersionTooHighMsg)(read.version, CURRENT_TABLE_VERSION) : (this.deps.messages?.unreadable ?? (() => t('blockUnreadable')))(), {
 					detail: !too ? read.yamlError : undefined,
 					source: this.deps.source,
 					button: too && this.deps.openStore ? { label: t('openCommunityStore'), onClick: () => { this.deps.openStore?.(); } } : undefined,
@@ -366,7 +373,7 @@ export class BlockController {
 			// banner below renders its own multi-template preview, so skip this
 			// render entirely rather than showing the default template as if it
 			// were the block's real (about-to-be-overwritten) content.
-			const plan = planDrawing({ message: !!message, active: !!active, empty: isEmpty, noColumns: !!active && active.columns.length === 0 });
+			const plan = planDrawing({ message: !!message, active: !!active, empty: isEmpty, noColumns: !!active && active.columns.length === 0 && answers.accepts('insert-col') });
 			if (plan.body === 'message' && message) {
 				message(tmp, edits.can);
 			} else if (plan.body === 'table' && active) {

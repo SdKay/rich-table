@@ -27,7 +27,7 @@ const HOST = `
 	import { parse, stringify } from 'yaml';
 	import { setYamlAdapter, spliceBlock } from '@sdkxyx/rich-table-core/internal';
 	import { installDomExtensions, createDefaultHost, setLanguageSource, mountEmbeds, placeholderHtml } from '@sdkxyx/rich-table-render';
-	import { BlockController } from '@sdkxyx/rich-table-editor';
+	import { BlockController, editable } from '@sdkxyx/rich-table-editor';
 	import { xlsxSourceKind } from '@sdkxyx/rich-table-xlsx/source';
 	import { xlsxLoader, exportModelToXlsx, readXlsxAsModel } from '@sdkxyx/rich-table-xlsx';
 	setYamlAdapter({ parse: s => parse(s, { schema: 'core' }), stringify: v => stringify(v) });
@@ -58,12 +58,12 @@ const HOST = `
 	window.show = async () => {
 		await make();
 		el.innerHTML = placeholderHtml(lines.slice(1, -1).join('\\n'));
-		await mountEmbeds(document, { load: xlsxLoader(files), edit: { onChange: () => {} } });
+		await mountEmbeds(document, { load: xlsxLoader(files), edit: editable({ onChange: () => {} }) });
 	};
 	// A table of the note, mounted the same way: what editing looks like where it is offered.
 	window.showOwn = async () => {
 		el.innerHTML = placeholderHtml('version: 2\\ncolumns:\\n  - { id: c_1, name: Name }\\nrows:\\n  - { id: r_2, cells: { c_1: one } }');
-		await mountEmbeds(document, { load: xlsxLoader(files), edit: { onChange: () => {} } });
+		await mountEmbeds(document, { load: xlsxLoader(files), edit: editable({ onChange: () => {} }) });
 	};
 	window.cell = async () => (await readXlsxAsModel(data)).rows[0].cells.c_1;
 `;

@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { tableEdits, NO_EDITS, type TableOp, type TableOpType } from '../src/tableEdits';
+import { tableEdits, NO_EDITS, type TableOp, type TableOpType } from '../../render/src/tableEdits';
 import { editPolicy, type PolicyInput } from '../src/editPolicy';
-import { effectOfType } from '../src/opEffect';
-import { withEdits, type CellOpEntry } from '../src/renderPanel';
-import { isWorkbookOp, WORKBOOK_OP_TYPES } from '@sdkxyx/rich-table-core/internal';
-import { STRUCTURAL_OP_TYPES } from '@sdkxyx/rich-table-core/internal';
+import { effectOfType } from '../../render/src/opEffect';
+import { withEdits, type CellOpEntry } from '../../render/src/renderPanel';
+import { isWorkbookOp, WORKBOOK_OP_TYPES } from '../../core/src/workbookOperations';
+import { STRUCTURAL_OP_TYPES } from '../../core/src/operations';
 
 const base: PolicyInput = { surface: 'live', readingEdit: false, locked: false, empty: false };
 const make = (policy: Partial<PolicyInput>, accepts: (t: TableOpType) => boolean = () => true) => {

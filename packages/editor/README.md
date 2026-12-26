@@ -36,6 +36,21 @@ Settings (single-click editing, the theme of new tables, hidden toolbar buttons)
 
 Call `controller.dispose()` when the block leaves the page. The page also needs the two stylesheets of `@sdkxyx/rich-table-render` (`rich-table.css` and `theme-defaults.css`).
 
+## A page that already mounts tables
+
+A page that draws with `mountEmbeds` or `watchEmbeds` passes `edit`, and gets each block's new text:
+
+```js
+import { mountEmbeds } from '@sdkxyx/rich-table-render';
+import { editable } from '@sdkxyx/rich-table-editor';
+
+await mountEmbeds(document, {
+	edit: editable({ onChange: (text, { index }) => save(index, text) }),
+});
+```
+
+`text` is what goes between the fences of the block at `index`. If `onChange` throws or rejects, the change is undone on screen.
+
 ## Licence
 
 AGPL-3.0-only.

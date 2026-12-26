@@ -18,6 +18,6 @@ export { mountEmbed, mountEmbeds } from './mount';
 export { setYamlAdapter } from '@sdkxyx/rich-table-core/internal';
 export type { YamlAdapter } from '@sdkxyx/rich-table-core/internal';
 export { setLanguageSource } from '../i18n';
-export type { MountOptions, Mounted } from './mount';
+export type { MountOptions, Mounted, Editing } from './mount';
 export { watchEmbeds } from './watch';
 export type { WatchOptions, Watcher } from './watch';
