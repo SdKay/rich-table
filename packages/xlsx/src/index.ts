@@ -4,4 +4,6 @@ export type { XlsxWritableOp } from './xlsxSource';
 export { exportModelToXlsx, exportWorkbookToXlsx } from './xlsxExport';
 export { loadXlsxTable, xlsxLoader } from './xlsxTable';
 export type { XlsxTable } from './xlsxTable';
+export { watchXlsxFile, XLSX_REFRESH_DELAY_MS } from './xlsxWatch';
+export type { XlsxWatch, XlsxWatchHandlers } from './xlsxWatch';
 export type { XlsxFiles, XlsxFileEvents } from './xlsxFiles';

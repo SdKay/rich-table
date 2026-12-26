@@ -9,13 +9,11 @@ import type { BlockSource, EmptyEntry, Loaded, Parsed, SourceHost, SourceKind } 
 import { writeXlsxOps, isXlsxWritableOp, type XlsxWritableOp } from './xlsxSource';
 import { loadXlsxTable } from './xlsxTable';
 import type { XlsxFiles } from './xlsxFiles';
+import { watchXlsxFile } from './xlsxWatch';
 
 /** What a table backed by a file takes besides what its file can hold: choosing a sheet and the view's size, which are
  *  the block's own state and are kept in the note. */
 const ACCEPTED_OPS: ReadonlySet<string> = new Set(['set-active-sheet', 'set-view-width', 'set-view-height']);
-
-/** An external program can save several times for one edit. */
-export const XLSX_REFRESH_DELAY_MS = 400;
 
 export interface XlsxSourceOptions {
 	/** Told when an edit could not be written to the file; the table is then drawn again from the file as it is. */
@@ -126,20 +124,12 @@ export class XlsxBlockSource implements BlockSource {
 	private watch(file: string): void {
 		if (this.watching?.file === file) return;
 		this.dispose();
-		if (!this.files.watch) return;
-		let timer: number | null = null;
-		const stop = this.files.watch(file, {
-			onChange: () => {
-				if (timer !== null) window.clearTimeout(timer);
-				timer = window.setTimeout(() => { timer = null; void this.host.rerender(); }, XLSX_REFRESH_DELAY_MS);
-			},
+		const watch = watchXlsxFile(this.files, file, {
+			onRefresh: () => { void this.host.rerender(); },
 			// A rename does not update `xlsxSource.path` the way it does a link: it is plain text in the block.
-			onRename: path => { void this.renamed(path); },
+			onRenamed: path => { void this.renamed(path); },
 		});
-		this.watching = {
-			file,
-			stop: () => { if (timer !== null) window.clearTimeout(timer); stop(); },
-		};
+		this.watching = { file, stop: () => watch.stop() };
 	}
 
 	private async renamed(path: string): Promise<void> {

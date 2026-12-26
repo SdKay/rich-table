@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { generateThemes } from './themes.mjs';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -13,6 +14,7 @@ const dist = join(here, 'dist');
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
+generateThemes(here);
 
 // A warning is a build that did something other than what was asked (a dropped import, a missing file): it fails the build.
 const shared = { bundle: true, platform: 'browser', target: 'chrome120', logLevel: 'silent', loader: { '.yaml': 'text' }, metafile: true };
