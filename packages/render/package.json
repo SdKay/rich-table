@@ -1,6 +1,6 @@
 {
 	"name": "@sdkxyx/rich-table-render",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Draw rich-table blocks in a web page, a web view or a static site.",
 	"keywords": [
 		"rich-table",
@@ -77,7 +77,7 @@
 		"node": ">=18"
 	},
 	"peerDependencies": {
-		"@sdkxyx/rich-table-core": "0.2.0"
+		"@sdkxyx/rich-table-core": "0.2.1"
 	},
 	"peerDependenciesMeta": {
 		"@sdkxyx/rich-table-core": {

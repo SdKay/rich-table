@@ -1,6 +1,6 @@
 {
 	"name": "@sdkxyx/rich-table-core",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Read, edit and write rich-table blocks, a table kept as YAML in a fenced code block. No editor or application needed.",
 	"keywords": [
 		"rich-table",

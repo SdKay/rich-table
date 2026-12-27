@@ -1,6 +1,6 @@
 {
 	"name": "@sdkxyx/rich-table-xlsx",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Show and edit rich-table blocks whose rows come from an .xlsx file.",
 	"keywords": [
 		"rich-table",
@@ -49,9 +49,9 @@
 		"@office-kit/xlsx": "^0.11.1"
 	},
 	"peerDependencies": {
-		"@sdkxyx/rich-table-core": "0.2.0",
-		"@sdkxyx/rich-table-editor": "0.2.0",
-		"@sdkxyx/rich-table-render": "0.2.0"
+		"@sdkxyx/rich-table-core": "0.2.1",
+		"@sdkxyx/rich-table-editor": "0.2.1",
+		"@sdkxyx/rich-table-render": "0.2.1"
 	},
 	"peerDependenciesMeta": {
 		"@sdkxyx/rich-table-editor": {
