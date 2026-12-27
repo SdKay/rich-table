@@ -1,3 +1,4 @@
+import { measureStatusBar, heldStatusBarWidth, fitStatusBar } from './statusBarFit';
 import { SEL_UNIT, SEL_CELL, AUTOFIT_OFFSET } from './selectorLayout';
 
 /**
@@ -241,19 +242,19 @@ export function reserveSelectorLeftPad(root: HTMLElement): void {
  * row selector) when the wrapper is narrower than root, else root's own
  * width. Every length is on-screen px, the frame being outside the zoomed
  * subtree: a lane measured in the zoomed subtree's own px (the toolbar's
- * CTRL_COL_LEFT_GAP) is passed multiplied by the zoom. When the status bar's natural width exceeds that, the view widens to
+ * CTRL_COL_LEFT_GAP) is passed multiplied by the zoom. When the narrowest the status bar can be exceeds that, the view widens to
  * fit it, taking the extra equally from both sides so the body stays
  * centered inside the view (clamped to root).
  */
 export function viewSpan(
 	rr: { left: number; right: number }, wr: { left: number; right: number },
-	leftLane: number, barNaturalWidth: number | null,
+	leftLane: number, barMinWidth: number | null,
 ): { left: number; right: number; narrower: boolean } {
 	const narrower = wr.right - wr.left < rr.right - rr.left - 0.5;
 	const left = narrower ? wr.left - leftLane : rr.left;
 	const right = narrower ? wr.right : rr.right;
-	if (!narrower || barNaturalWidth === null || barNaturalWidth <= right - left) return { left, right, narrower };
-	const width = Math.ceil(Math.min(barNaturalWidth, rr.right - rr.left));
+	if (!narrower || barMinWidth === null || barMinWidth <= right - left) return { left, right, narrower };
+	const width = Math.ceil(Math.min(barMinWidth, rr.right - rr.left));
 	// Whole pixels, so the bar's contents (track, thumb) don't land on half-pixel boundaries.
 	const start = Math.round(Math.max(rr.left, Math.min((left + right - width) / 2, rr.right - width)));
 	return { left: start, right: start + width, narrower };
@@ -295,18 +296,10 @@ export function applyOuterFrame(root: HTMLElement): void {
 	const hasSelectors = !!root.querySelector(':scope > .bt-col-selector, :scope > .bt-row-selector');
 	const leftLane = hasSelectors ? (SEL_UNIT + AUTOFIT_OFFSET + 4) : (SEL_CELL + 4);
 	const statusBar = shell.querySelector<HTMLElement>(':scope > .bt-status-bar');
-	const statusTabs = statusBar?.querySelector<HTMLElement>(':scope > .bt-status-tabs') ?? null;
-	// The bar's natural (unsqueezed) width, measured with the bar and its tabs
-	// both un-clipped; only needed when the view is narrower than root.
-	let barNatural: number | null = null;
-	if (statusBar && statusTabs && wr.width < rr.width - 0.5) {
-		statusBar.addClass('bt-measure-natural');
-		statusTabs.addClass('bt-measure-natural');
-		barNatural = statusBar.scrollWidth;
-		statusBar.removeClass('bt-measure-natural');
-		statusTabs.removeClass('bt-measure-natural');
-	}
-	const { left, right } = viewSpan(rr, wr, leftLane * measureZoomFactor(root), barNatural);
+	const parts = statusBar ? measureStatusBar(statusBar) : null;
+	const scrolls = wrapper.scrollWidth > wrapper.clientWidth + 1;
+	const { left, right } = viewSpan(rr, wr, leftLane * measureZoomFactor(root), parts ? heldStatusBarWidth(parts, wrapper.hasClass('bt-view-fixed-w'), scrolls) : null);
+	if (statusBar && parts) fitStatusBar(statusBar, parts, right - left, scrolls);
 	statusBar?.setCssProps({
 		'--sb-pinned-l': `${left - shellRect.left}px`,
 		'--sb-pinned-w': `${right - left}px`,

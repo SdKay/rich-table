@@ -3,6 +3,7 @@
  * statistics, hosts the zoom control and the horizontal scrollbar, and is outside the zoomed subtree. The frame and
  * the bar share their geometry, so both are placed here, and the title is centred along with them.
  */
+import { measureStatusBar, heldStatusBarWidth, fitStatusBar } from './statusBarFit';
 import type { TableModelV2 } from '@sdkxyx/rich-table-core/internal';
 import type { TableEdits } from './tableEdits';
 import type { LayoutSync } from './layoutSync';
@@ -105,17 +106,16 @@ export function renderStatusBar(ctx: StatusBarContext): void {
 		// read-and-mirror layer on top of it, not a replacement for it.
 		const readScrollThumb = () => ({ trackWidth: statusScrollTrack.clientWidth, scrollWidth: wrapper.scrollWidth, clientWidth: wrapper.clientWidth, scrollLeft: wrapper.scrollLeft });
 		const writeScrollThumb = ({ trackWidth, scrollWidth, clientWidth, scrollLeft }: ReturnType<typeof readScrollThumb>) => {
-			// Nothing to scroll — a native scrollbar disappears entirely here, but
-			// this control staying in flow while visually empty read as broken
-			// ("看起来像什么都没有") rather than "intentionally nothing to do" — so
-			// instead it fills the whole track, the same "100% visible, nothing more
-			// to scroll" affordance a full progress bar gives.
-			if (scrollWidth <= clientWidth + 1) {
-				statusScroll.addClass('bt-status-scroll-empty');
+			const overflows = scrollWidth > clientWidth + 1;
+			// Kept as it is during a press on the bar: showing or hiding it moves the zoom control under the pointer.
+			if (!pressed) statusScroll.toggleClass('bt-status-scroll-empty', !overflows);
+			if (statusScroll.hasClass('bt-status-scroll-empty')) return;
+			// A track that was hidden a moment ago was read as zero wide.
+			trackWidth ||= statusScrollTrack.clientWidth;
+			if (!overflows) {
 				statusScrollThumb.setCssProps({ '--bt-status-thumb-w': `${trackWidth}px`, '--bt-status-thumb-l': '0px' });
 				return;
 			}
-			statusScroll.removeClass('bt-status-scroll-empty');
 			const thumbWidth = Math.max(16, trackWidth * clientWidth / scrollWidth);
 			const maxThumbLeft = trackWidth - thumbWidth;
 			const thumbLeft = maxThumbLeft * scrollLeft / (scrollWidth - clientWidth);
@@ -124,6 +124,7 @@ export function renderStatusBar(ctx: StatusBarContext): void {
 				'--bt-status-thumb-l': `${thumbLeft}px`,
 			});
 		};
+		let pressed = false;
 		const syncScrollThumb = () => writeScrollThumb(readScrollThumb());
 		syncScrollThumb();
 
@@ -137,6 +138,17 @@ export function renderStatusBar(ctx: StatusBarContext): void {
 		// for a frame where the table was, and a second press there would land on it. A scroll from the wheel or
 		// the trackpad comes as many events a frame, and those are followed once a frame.
 		wrapper.addEventListener('scroll', scheduleSyncScrollThumb);
+		const release = () => {
+			pressed = false;
+			window.removeEventListener('pointerup', release, true);
+			window.removeEventListener('pointercancel', release, true);
+			scheduleSyncScrollThumb();
+		};
+		statusBar?.addEventListener('pointerdown', () => {
+			pressed = true;
+			window.addEventListener('pointerup', release, true);
+			window.addEventListener('pointercancel', release, true);
+		}, true);
 		// Content width (columns resized/added) and track width (window/pane
 		// resized, or the divider — Task 7 — moved) both invalidate the mapping.
 		watchLayout(statusScrollTrack);
@@ -270,25 +282,21 @@ export function renderStatusBar(ctx: StatusBarContext): void {
 		const shellRect = shell.getBoundingClientRect();
 		const tableRect = table.getBoundingClientRect();
 		const titleRect = title?.getBoundingClientRect() ?? null;
-		let barNatural: number | null = null;
-		if (statusBar && statusTabs && !sliderDragging && wr.width < rr.width - 0.5) {
-			statusBar.addClass('bt-measure-natural');
-			statusTabs.addClass('bt-measure-natural');
-			barNatural = statusBar.scrollWidth;
-			statusBar.removeClass('bt-measure-natural');
-			statusTabs.removeClass('bt-measure-natural');
-		}
-		return { rr, wr, shellRect, tableRect, title, titleRect, barNatural };
+		// Skipped while the zoom slider is mid-drag: the bar keeps its width and its controls (see above).
+		const parts = statusBar && !sliderDragging ? measureStatusBar(statusBar) : null;
+		const scrolls = wrapper.scrollWidth > wrapper.clientWidth + 1;
+		return { rr, wr, shellRect, tableRect, title, titleRect, parts, scrolls };
 	};
 	const writeOuterFrame = (m: ReturnType<typeof readOuterFrame>) => {
 		if (!m) return;
-		const { rr, wr, shellRect, tableRect, title, titleRect, barNatural } = m;
-		const { left, right } = viewSpan(rr, wr, CTRL_COL_LEFT_GAP * view.zoom, barNatural);
+		const { rr, wr, shellRect, tableRect, title, titleRect, parts, scrolls } = m;
+		const { left, right } = viewSpan(rr, wr, CTRL_COL_LEFT_GAP * view.zoom, parts ? heldStatusBarWidth(parts, wrapper.hasClass('bt-view-fixed-w'), scrolls) : null);
 		if (statusBar && !sliderDragging) {
 			statusBar.setCssProps({
 				'--sb-pinned-l': `${left - shellRect.left}px`,
 				'--sb-pinned-w': `${right - left}px`,
 			});
+			if (parts) fitStatusBar(statusBar, parts, right - left, scrolls);
 		}
 		const bottom = statusBar ? shellRect.bottom : rr.bottom;
 		// outerFrame lives in `shell`, which — like the status bar itself — is never zoomed (see `shell`'s own doc

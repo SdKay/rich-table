@@ -51,13 +51,11 @@ export function saveForRebuild(container: HTMLElement, root: HTMLElement | null,
 }
 
 /**
- * Put by the new table into its blank container, as a placeholder, after taking from the copy the two things that cannot
- * survive a clone:
- *  1. Editors are static copies with no event bindings. Left editable they would invite the user to type into a dead node
+ * Put by the new table into its blank container, as a placeholder, after taking from the copy what cannot survive a
+ * clone: editors are static copies with no event bindings. Left editable they would invite the user to type into a dead node
  *     for a moment, and the input would be lost. They are made look-but-don't-touch.
- *  2. The strips' positions were worked out against the old root's geometry; in the new container (especially when a scroll
- *     jump is under way) they would put the strips far from the table. They keep their visible class, so the table does not
- *     look like it lost the hover, and lose the stale positions: the real hand-over places them once the new tree is in.
+ * The strips keep the sizes they had: the copy takes the old one's place in the same container, and dropping them would
+ * show the column adder short for a moment.
  */
 export function injectSaved(container: HTMLElement, cacheKey: string): void {
 	const cached = saved.get(cacheKey);
@@ -70,12 +68,10 @@ export function injectSaved(container: HTMLElement, cacheKey: string): void {
 	clone.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea').forEach(el => {
 		el.readOnly = true;
 	});
-	clone.querySelectorAll<HTMLElement>('.bt-strip-visible').forEach(el => {
-		el.style.removeProperty('--strip-top');
-		el.style.removeProperty('--strip-left');
-		el.style.removeProperty('--strip-width');
-		el.style.removeProperty('--strip-height');
-	});
+	// The copy stands under the same pointer, which the browser has not noticed yet either (see commitDrawing.ts).
+	if (clone.querySelector('.bt-strip-visible')) {
+		clone.querySelectorAll('.bt-render-root-shell').forEach(shell => shell.classList.add('bt-hover-carried'));
+	}
 	while (clone.firstChild) container.appendChild(clone.firstChild);
 }
 

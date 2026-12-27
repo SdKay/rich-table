@@ -152,12 +152,15 @@ export function renderEdgeStrips(ctx: RenderEdgeStripsContext): void {
 		hooks.showEdgeStrips = () => {
 			if (isSwapping?.()) return; // bail if atomic swap is in progress
 			cancelHide();
-			window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-				if (isSwapping?.()) return; // re-check after two frames
+			const show = () => {
+				if (isSwapping?.()) return;
 				if (hideTimer !== null) return;
 				if (!positionEdgeStrips()) return;
 				strips.forEach(el => el.addClass('bt-strip-visible'));
-			}));
+			};
+			// A table drawn anew under the pointer had them on screen a moment ago: waiting would blink them.
+			if (root.closest('.bt-hover-carried')) show();
+			else window.requestAnimationFrame(() => window.requestAnimationFrame(show));
 		};
 		hooks.hideEdgeStrips = scheduleHide;
 

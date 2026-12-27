@@ -74,16 +74,26 @@ export function commitDrawing(container: HTMLElement, drawn: HTMLElement, cacheK
 	// re-dispatching mouseenter — the strip listeners recompute their positions
 	// against the now-mounted, reliable layout.
 	if (rootEl && takeHoverState(cacheKey)) {
-		rootEl.dispatchEvent(new MouseEvent('mouseenter'));
+		// The pointer was on the table, so its hover parts were already showing: they are drawn shown, not faded in,
+		// until the browser has noticed the pointer for itself (see styles.css).
+		const shell = rootEl.closest<HTMLElement>('.bt-render-root-shell');
+		shell?.addClass('bt-hover-carried');
+		// The hover listeners are the shell's (renderOverlays.ts); the event does not bubble up to it from the root.
+		shell?.dispatchEvent(new MouseEvent('mouseenter'));
 		// Self-correct the small case where the mouse genuinely DID leave during
 		// the rebuild: one frame later (past the :hover recalc lag) re-check, and
 		// undo the restore if it's truly not hovered and no menu is holding it open.
 		// This is bounded and one-shot — the root's real mouseenter/mouseleave
 		// listeners remain the final backstop.
 		window.requestAnimationFrame(() => {
-			if (rootEl.isConnected && !rootEl.matches(':hover')) {
-				rootEl.dispatchEvent(new MouseEvent('mouseleave'));
+			// The shell, not the root: the view's own resize handles are outside the root, and a drag ends on one of them.
+			if (shell?.isConnected && !shell.matches(':hover')) {
+				shell?.removeClass('bt-hover-carried');
+				shell?.dispatchEvent(new MouseEvent('mouseleave'));
+				return;
 			}
+			// Kept past the frames in which the parts come to their places; after that a change of theirs may move as usual.
+			window.setTimeout(() => shell?.removeClass('bt-hover-carried'), 300);
 		});
 	}
 

@@ -1,3 +1,4 @@
+import { measureStatusBar, minStatusBarWidth } from './statusBarFit';
 import { clampToValidCell, moveCell, type NavCell } from './cellNav';
 import type { ChoiceRegistry } from './choiceRegistry';
 import { collapsedRowsLabel, deleteColsLabel, deleteRowsLabel, hiddenRowsLabel, hideColsLabel, hideRowsLabel, t } from './i18n';
@@ -450,9 +451,21 @@ export async function renderTable(
 				// using them, same correction shape as scrollContentOffset's own (see
 				// renderGeometry.ts's NO_ZOOM doc comment).
 				const r = wrapper.getBoundingClientRect();
-				let newW = r.width / view.zoom, newH = r.height / view.zoom;
+				// A drag starts from the view that is seen, which a narrow viewWidth does not say: the status bar holds
+				// it open to its own narrowest.
+				const bar = shell.querySelector<HTMLElement>(':scope > .bt-status-bar');
+				const parts = bar ? measureStatusBar(bar) : null;
+				const narrowest = (scrolls: boolean) => Math.max(80, parts ? minStatusBarWidth(parts, scrolls) / view.zoom - CTRL_COL_LEFT_GAP : 0);
+				const minW = narrowest(false), minScrollingW = narrowest(true);
+				const frameW = shell.querySelector<HTMLElement>(':scope > .bt-outer-frame')?.getBoundingClientRect().width ?? 0;
+				const startW = Math.max(minW, r.width / view.zoom, frameW / view.zoom - CTRL_COL_LEFT_GAP), startH = r.height / view.zoom;
+				let newW = startW, newH = startH;
+				// A press that does not move writes nothing.
+				let movedW = false, movedH = false;
 				const onMove = (ev: PointerEvent) => {
-					if (mode !== 'h') {
+					movedW ||= ev.clientX !== startX;
+					movedH ||= ev.clientY !== startY;
+					if (mode !== 'h' && movedW) {
 						// ×2 on the mouse delta, not ×1 — wrapper stays centered via
 						// margin-inline:auto (width drag is the one axis that IS
 						// centered; height uses margin-block:0, hence no equivalent
@@ -464,12 +477,21 @@ export async function renderTable(
 						// width itself grow at 2x the mouse's movement, so the
 						// visible right edge — which only gets HALF of that — ends
 						// up moving at exactly 1x, matching the cursor.
-						newW = Math.max(80, r.width / view.zoom + 2 * (ev.clientX - startX) / view.zoom);
+						newW = Math.max(minW, startW + 2 * (ev.clientX - startX) / view.zoom);
 						wrapper.addClass('bt-view-fixed-w');
 						wrapper.setCssProps({ '--bt-view-width': `${Math.round(newW)}px` });
+						// A scrollbar needs more room than the bar without one. Where its coming would widen the view, the drag
+						// stops at the width the table just fits in.
+						if (newW < minScrollingW && wrapper.scrollWidth > wrapper.clientWidth + 1) {
+							newW = Math.min(wrapper.scrollWidth, minScrollingW);
+							wrapper.setCssProps({ '--bt-view-width': `${Math.round(newW)}px` });
+							hooks.updateOuterFrame();
+						}
+						// The page caps the view: what is past it is not kept.
+						newW = Math.min(newW, Math.max(minW, wrapper.getBoundingClientRect().width / view.zoom));
 					}
-					if (mode !== 'w') {
-						newH = Math.max(60, r.height / view.zoom + (ev.clientY - startY) / view.zoom);
+					if (mode !== 'w' && movedH) {
+						newH = Math.max(60, startH + (ev.clientY - startY) / view.zoom);
 						wrapper.addClass('bt-view-fixed-h');
 						wrapper.setCssProps({ '--bt-view-height': `${Math.round(newH)}px` });
 					}
@@ -492,8 +514,8 @@ export async function renderTable(
 				const onUp = () => {
 					handle.removeEventListener('pointermove', onMove);
 					handle.removeEventListener('pointerup', onUp);
-					if (mode !== 'h') run({ type: 'set-view-width', width: Math.round(newW) });
-					if (mode !== 'w') run({ type: 'set-view-height', height: Math.round(newH) });
+					if (mode !== 'h' && movedW) run({ type: 'set-view-width', width: Math.round(newW) });
+					if (mode !== 'w' && movedH) run({ type: 'set-view-height', height: Math.round(newH) });
 				};
 				handle.addEventListener('pointermove', onMove);
 				handle.addEventListener('pointerup', onUp);
