@@ -128,7 +128,10 @@ export function applyCodeLineHeightFix(table: HTMLElement): void {
 	if (!currentLineHeight) return;
 	const codeHeight = code.getBoundingClientRect().height;
 	if (codeHeight <= currentLineHeight) return; // already fits — the common case for most themes
-	table.style.setProperty('--bt-cell-line-height', `${codeHeight / zoom}px`);
+	// A ratio, not a length: a cell with a larger font needs a taller line than the one measured here.
+	const fontSize = parseFloat(activeDocument.defaultView?.getComputedStyle(line).fontSize ?? '');
+	if (!fontSize) return;
+	table.style.setProperty('--bt-cell-line-height', String(codeHeight / zoom / fontSize));
 }
 
 /** A column's right edge, in logical px from the table's own left border edge. */
