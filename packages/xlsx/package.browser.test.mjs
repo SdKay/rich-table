@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, symlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -123,4 +123,42 @@ test('a page that only shows tables draws the file, and does not let it be edite
 		await page.evaluate(() => { document.getElementById('host').innerHTML = ''; return window.showOwn(); });
 		assert.equal(await offered(), true, 'the same steps open the editor on a table of the note, or the check above proves nothing');
 	});
+});
+
+// The README's example is what a stranger copies. It runs here as written, so the two cannot drift apart.
+test('the example in the README draws a table that can be edited', async () => {
+	const readme = readFileSync(join(here, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+	const code = /\n```js\n(import \{ parse, stringify \}[\s\S]*?)\n```\n/.exec(readme.slice(readme.indexOf('## Edit')))?.[1];
+	assert.ok(code, 'the README has the example');
+	writeFileSync(join(project, 'readme.mjs'), code);
+	await build({ entryPoints: [join(project, 'readme.mjs')], outfile: join(project, 'readme.bundle.js'), bundle: true, format: 'esm', platform: 'browser', absWorkingDir: project, logLevel: 'silent' });
+	const browser = await chromium.launch();
+	try {
+		const page = await browser.newPage();
+		const errors = [];
+		page.on('pageerror', e => errors.push(e.message.split('\n')[0]));
+		page.on('console', m => { if (m.type() === 'error') errors.push(m.text().split('\n')[0]); });
+		writeFileSync(join(project, 'make.mjs'), `
+			import { writeFileSync } from 'node:fs';
+			import { exportModelToXlsx } from '@sdkxyx/rich-table-xlsx';
+			writeFileSync('data.xlsx', await exportModelToXlsx({ version: 2, columns: [{ id: 'c_1', name: 'Name' }], rows: [{ id: 'r_1', cells: { c_1: 'bread' } }], merges: [], styles: [] }, 'S'));
+		`);
+		await build({ entryPoints: [join(project, 'make.mjs')], outfile: join(project, 'make.bundle.mjs'), bundle: true, format: 'esm', platform: 'node', absWorkingDir: project, logLevel: 'silent' });
+		run(process.execPath, ['make.bundle.mjs'], project);
+		await page.route('http://example.test/data.xlsx', r => r.fulfill({ body: readFileSync(join(project, 'data.xlsx')) }));
+		await page.route('http://example.test/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><body><div id="table"></div></body></html>' }));
+		await page.goto('http://example.test/');
+		for (const css of ['theme-defaults.css', 'rich-table.css']) await page.addStyleTag({ path: join(installed('rich-table-render'), 'dist', css) });
+		await page.addScriptTag({ path: join(project, 'readme.bundle.js'), type: 'module' });
+		const cell = page.locator('tbody td', { hasText: 'bread' });
+		await cell.hover();
+		await page.waitForTimeout(700);
+		await cell.click();
+		const editor = page.locator('.bt-cell-editor');
+		await editor.waitFor();
+		await editor.fill('changed');
+		await editor.press('Enter');
+		await page.locator('tbody td', { hasText: 'changed' }).waitFor();
+		assert.deepEqual(errors, []);
+	} finally { await browser.close(); }
 });

@@ -34,9 +34,9 @@ The declarations are ES module declarations. A TypeScript before 5.8 that compil
 
 One process that loads the package both ways, with `import` and with `require`, gets two separate copies, and an adapter installed in one is not seen by the other.
 
-## For the package that draws tables
+## For the other rich-table packages
 
-`@sdkxyx/rich-table-core/internal` is what [`@sdkxyx/rich-table-render`](https://www.npmjs.com/package/@sdkxyx/rich-table-render) reads of the format: the table's types, how a style target is read, how cells compare. It is versioned with that package and may change with it. A program that only reads and writes blocks has no use for it; install the two packages at matching versions.
+`@sdkxyx/rich-table-core/internal` is what the packages that [draw](https://www.npmjs.com/package/@sdkxyx/rich-table-render), [edit](https://www.npmjs.com/package/@sdkxyx/rich-table-editor) and [load `.xlsx` files into](https://www.npmjs.com/package/@sdkxyx/rich-table-xlsx) tables use of the format: the table's types, the reducers, the reader and the writer. It is versioned with those packages and may change with them, so install them all at matching versions. A program that only reads and writes blocks wants the main entry.
 
 ## License
 

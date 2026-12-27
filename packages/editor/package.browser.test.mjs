@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, symlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -230,5 +230,35 @@ test('in a workbook the change lands on the sheet that is open, and the other sh
 		assert.match(text, /2026-07-17/, 'the first sheet is as it was, its date still text');
 		assert.equal((text.match(/id: s_[12]/g) ?? []).length, 2, 'both sheets are still there');
 		assert.ok(!/version: 3/.test(text), 'a workbook is written as version 2, as the format says');
+	} finally { await browser.close(); }
+});
+
+// The README's example is what a stranger copies. It runs here as written, so the two cannot drift apart.
+test('the example in the README draws a table that can be edited', async () => {
+	const readme = readFileSync(join(here, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+	const code = /\n```js\n(import \{ parse, stringify \}[\s\S]*?)\n```\n/.exec(readme.slice(readme.indexOf('## Use')))?.[1];
+	assert.ok(code, 'the README has the example');
+	writeFileSync(join(project, 'readme.mjs'), code);
+	await build({ entryPoints: [join(project, 'readme.mjs')], outfile: join(project, 'readme.bundle.js'), bundle: true, format: 'esm', platform: 'browser', absWorkingDir: project, logLevel: 'silent' });
+	const browser = await chromium.launch();
+	try {
+		const page = await browser.newPage();
+		const errors = [];
+		page.on('pageerror', e => errors.push(e.message.split('\n')[0]));
+		page.on('console', m => { if (m.type() === 'error') errors.push(m.text().split('\n')[0]); });
+		await page.route('http://example.test/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><body><div id="table"></div></body></html>' }));
+		await page.goto('http://example.test/');
+		for (const css of ['theme-defaults.css', 'rich-table.css']) await page.addStyleTag({ path: join(installed('rich-table-render'), 'dist', css) });
+		await page.addScriptTag({ path: join(project, 'readme.bundle.js'), type: 'module' });
+		const cell = page.locator('tbody td', { hasText: 'bread' });
+		await cell.hover();
+		await page.waitForTimeout(700);
+		await cell.click();
+		const editor = page.locator('.bt-cell-editor');
+		await editor.waitFor();
+		await editor.fill('changed');
+		await editor.press('Enter');
+		await page.locator('tbody td', { hasText: 'changed' }).waitFor();
+		assert.deepEqual(errors, []);
 	} finally { await browser.close(); }
 });

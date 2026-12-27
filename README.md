@@ -2,6 +2,8 @@
 
 A `rich-table` fenced code block in a Markdown note is a table with merged cells, typed columns, sorting and filtering, frozen panes, multi-sheet workbooks and Kanban or calendar views. The block's YAML is the only data: every edit is written back to the note.
 
+![A table with merged cells, status and priority columns and a sum row](https://raw.githubusercontent.com/SdKay/rich-table/master/docs/images/table.png)
+
 These packages read, show and edit such blocks in any host:
 
 | Package | What it does |
@@ -12,6 +14,8 @@ These packages read, show and edit such blocks in any host:
 | [`@sdkxyx/rich-table-xlsx`](https://www.npmjs.com/package/@sdkxyx/rich-table-xlsx) | Tables whose rows come from an `.xlsx` file. |
 
 Each package's page says how to use it.
+
+![Editing: the toolbar, the row and column strips, and a cell open for typing](https://raw.githubusercontent.com/SdKay/rich-table/master/docs/images/editing.png)
 
 ## Develop
 

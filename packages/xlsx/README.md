@@ -30,15 +30,51 @@ await mountEmbeds(document, { load: xlsxLoader(files), sourcePath: 'note.md' });
 
 ## Edit
 
-Add `@sdkxyx/rich-table-editor` and give the controller the kind of table:
+```bash
+npm install @sdkxyx/rich-table-xlsx @sdkxyx/rich-table-editor @sdkxyx/rich-table-render @sdkxyx/rich-table-core yaml
+```
+
+Give the editing package's controller this kind of table. The whole of it, with the file held in memory and `data.xlsx` served beside the page:
 
 ```js
+import { parse, stringify } from 'yaml';
+import { setYamlAdapter } from '@sdkxyx/rich-table-core';
+import { createDefaultHost, installDomExtensions } from '@sdkxyx/rich-table-render';
 import { BlockController } from '@sdkxyx/rich-table-editor';
 import { xlsxSourceKind } from '@sdkxyx/rich-table-xlsx/source';
 
-const controller = new BlockController({ note, source, sourcePath, cacheKey, container, host, sourceKinds: [xlsxSourceKind(files)] });
+setYamlAdapter({ parse: s => parse(s, { schema: 'core' }), stringify: v => stringify(v) });
+installDomExtensions();
+
+let bytes = await (await fetch('data.xlsx')).arrayBuffer();
+const files = {
+	read: async () => bytes,
+	write: async (file, next) => { bytes = next; },
+};
+
+// The block in the note names the file; its rows are never in the note.
+let source = 'version: 2\nxlsxSource:\n  path: data.xlsx\ncolumns: []\nrows: []';
+const note = {
+	path: 'note.md',
+	where: () => ({ lineStart: 0, lineEnd: source.split('\n').length + 1 }),
+	// The block itself is written only for its view size or a renamed file.
+	replace: async (lines, text) => { source = text; return 'written'; },
+};
+
+const element = document.getElementById('table');
+const controller = new BlockController({
+	note,
+	source,
+	sourcePath: note.path,
+	cacheKey: 'note.md:0',
+	container: () => element,
+	host: createDefaultHost(),
+	sourceKinds: [xlsxSourceKind(files)],
+});
 await controller.render();
 ```
+
+The page needs the two stylesheets of `@sdkxyx/rich-table-render`. A page that mounts tables with `mountEmbeds` can pass both `load` and `edit`: tables in the note are edited, and tables from a file are shown.
 
 The note keeps only `xlsxSource`, the size of the view and the theme. Cell text, merges and the insertion, removal and order of rows and columns are written to the file; what a spreadsheet cannot hold is not offered.
 
