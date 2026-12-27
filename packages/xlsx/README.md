@@ -42,6 +42,8 @@ await controller.render();
 
 The note keeps only `xlsxSource`, the size of the view and the theme. Cell text, merges and the insertion, removal and order of rows and columns are written to the file; what a spreadsheet cannot hold is not offered.
 
-## Licence
+## License
 
-AGPL-3.0-only.
+AGPL-3.0-only, copyright sdkxyx. The licence text is in `LICENSE`.
+
+Using this package in your own page or app is free under the AGPL: if you serve a modified version to users, you offer them its source. To use it in a product without taking on those terms, a commercial licence is available. Write to sdkxyx@gmail.com or sdkxyx@qq.com.

@@ -1,6 +1,6 @@
 {
 	"name": "@sdkxyx/rich-table-editor",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"description": "Edit rich-table blocks in a web page or a web view, and write them back to the note.",
 	"keywords": [
 		"rich-table",
@@ -45,8 +45,8 @@
 		"node": ">=18"
 	},
 	"peerDependencies": {
-		"@sdkxyx/rich-table-core": "0.1.1",
-		"@sdkxyx/rich-table-render": "0.1.1"
+		"@sdkxyx/rich-table-core": "0.2.0",
+		"@sdkxyx/rich-table-render": "0.2.0"
 	},
 	"scripts": {
 		"prepublishOnly": "node build.mjs"
