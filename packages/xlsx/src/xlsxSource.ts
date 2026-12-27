@@ -167,10 +167,14 @@ function usedBounds(sheet: Worksheet): { maxRow: number; maxCol: number } {
 	return { maxRow, maxCol };
 }
 
+/** More cells than this cannot be drawn in a page; a file of a few KB can ask for billions, by one cell far away. */
+const MAX_CELLS = 200_000;
+
 /** Converts one Worksheet into a plain `TableModelV2` (no `version`/`id` —
  *  callers attach whichever of those their own shape needs). */
 function convertSheet(wb: Workbook, sheet: Worksheet): Omit<TableModelV2, 'version'> {
 	const { maxRow, maxCol } = usedBounds(sheet);
+	if (maxRow * Math.max(maxCol, 1) > MAX_CELLS) throw new Error(`Sheet "${sheet.title}" is too large to show: ${maxRow} rows by ${maxCol} columns`);
 	const headerRow = sheet.rows.get(1);
 
 	const columns: ColumnDefV2[] = [];

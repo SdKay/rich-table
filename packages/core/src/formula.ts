@@ -85,6 +85,8 @@ function tokenize(source: string): Token[] | null {
 export function parseFormula(source: string): AstNode | null {
 	const tokens = tokenize(source);
 	if (!tokens || tokens.length === 0) return null;
+	// The parser recurses once for each of these; no formula a person writes nests this far.
+	if (tokens.filter(t => t.kind === 'lparen' || (t.kind === 'op' && t.value === '-')).length > 500) return null;
 	let pos = 0;
 	const peek = (): Token | undefined => tokens[pos];
 	const next = (): Token | undefined => tokens[pos++];
@@ -184,73 +186,114 @@ function toNumeric(outcome: CellOutcome): NumericOutcome {
 	}
 }
 
-function resolveCellOutcome(
-	model: TableModelV2, rowId: string, colId: string,
-	visiting: Set<string>, memo: Map<string, CellOutcome>,
-): CellOutcome {
-	const key = `${rowId}.${colId}`;
-	const cached = memo.get(key);
-	if (cached) return cached;
-
-	const row: RowDefV2 | undefined = model.rows.find(r => r.id === rowId);
-	const colExists = model.columns.some(c => c.id === colId);
-	if (!row || !colExists) {
-		const outcome: CellOutcome = { kind: 'error', code: '#REF!' };
-		memo.set(key, outcome);
-		return outcome;
-	}
-
-	const formulaSrc = row.formulas?.[colId];
-	if (formulaSrc) {
-		if (visiting.has(key)) return { kind: 'error', code: '#CIRCULAR!' };
-		visiting.add(key);
-		const ast = parseFormula(formulaSrc);
-		const result: NumericOutcome = ast
-			? evaluateAst(model, ast, visiting, memo)
-			: { kind: 'error', code: '#VALUE!' };
-		visiting.delete(key);
-		memo.set(key, result);
-		return result;
-	}
-
-	const raw = (row.cells[colId] ?? '').trim();
-	if (raw === '') {
-		const outcome: CellOutcome = { kind: 'empty' };
-		memo.set(key, outcome);
-		return outcome;
-	}
-	const n = numberValue(raw);
-	const outcome: CellOutcome = n === null ? { kind: 'text' } : { kind: 'number', value: n };
-	memo.set(key, outcome);
-	return outcome;
+/** A table's rows and columns by id, its formulas parsed once, and every cell already worked out. */
+interface Sheet {
+	model: TableModelV2;
+	rows: Map<string, { row: RowDefV2; at: number }>;
+	cols: Map<string, number>;
+	asts: Map<string, AstNode | null>;
+	memo: Map<string, CellOutcome>;
 }
 
-function rangeIds<T extends { id: string }>(list: T[], startId: string, endId: string): string[] | null {
-	const i1 = list.findIndex(x => x.id === startId);
-	const i2 = list.findIndex(x => x.id === endId);
-	if (i1 < 0 || i2 < 0) return null;
+function openSheet(model: TableModelV2): Sheet {
+	const rows: Sheet['rows'] = new Map();
+	model.rows.forEach((row, at) => { if (!rows.has(row.id)) rows.set(row.id, { row, at }); });
+	const cols: Sheet['cols'] = new Map();
+	model.columns.forEach((col, at) => { if (!cols.has(col.id)) cols.set(col.id, at); });
+	return { model, rows, cols, asts: new Map(), memo: new Map() };
+}
+
+function formulaAst(sheet: Sheet, key: string, source: string): AstNode | null {
+	let ast = sheet.asts.get(key);
+	if (ast === undefined) sheet.asts.set(key, ast = parseFormula(source));
+	return ast;
+}
+
+/** The cells a formula reads, as far as the table has them. */
+function readsOf(sheet: Sheet, ast: AstNode, out: [string, string][]): [string, string][] {
+	switch (ast.kind) {
+		case 'ref': out.push([ast.rowId, ast.colId]); break;
+		case 'neg': readsOf(sheet, ast.operand, out); break;
+		case 'binop': readsOf(sheet, ast.left, out); readsOf(sheet, ast.right, out); break;
+		case 'call': {
+			const rowIds = rangeIds(sheet.model.rows, sheet.rows.get(ast.startRowId)?.at, sheet.rows.get(ast.endRowId)?.at);
+			const colIds = rangeIds(sheet.model.columns, sheet.cols.get(ast.startColId), sheet.cols.get(ast.endColId));
+			for (const r of rowIds ?? []) for (const c of colIds ?? []) out.push([r, c]);
+			break;
+		}
+	}
+	return out;
+}
+
+/**
+ * Works out a cell and, first, every formula cell it reads. The order is kept in a list here rather than on the call
+ * stack: a running total is a chain as long as the table.
+ */
+function resolveCellOutcome(sheet: Sheet, rowId: string, colId: string, visiting: Set<string>): CellOutcome {
+	const stack: { rowId: string; colId: string; expanded: boolean }[] = [{ rowId, colId, expanded: false }];
+	while (stack.length) {
+		const top = stack[stack.length - 1]!;
+		const key = `${top.rowId}.${top.colId}`;
+		if (sheet.memo.has(key)) { stack.pop(); continue; }
+		const row = sheet.rows.get(top.rowId)?.row;
+		if (!row || !sheet.cols.has(top.colId)) {
+			sheet.memo.set(key, { kind: 'error', code: '#REF!' });
+			stack.pop();
+			continue;
+		}
+		const source = row.formulas?.[top.colId];
+		if (!source) {
+			const raw = (row.cells[top.colId] ?? '').trim();
+			const n = raw === '' ? null : numberValue(raw);
+			sheet.memo.set(key, raw === '' ? { kind: 'empty' } : n === null ? { kind: 'text' } : { kind: 'number', value: n });
+			stack.pop();
+			continue;
+		}
+		const ast = formulaAst(sheet, key, source);
+		if (!ast) {
+			sheet.memo.set(key, { kind: 'error', code: '#VALUE!' });
+			stack.pop();
+		} else if (!top.expanded) {
+			top.expanded = true;
+			visiting.add(key);
+			// Last read first, so that cells are worked out in the order the formula names them.
+			for (const [r, c] of readsOf(sheet, ast, []).reverse()) {
+				const read = `${r}.${c}`;
+				if (!sheet.memo.has(read) && !visiting.has(read)) stack.push({ rowId: r, colId: c, expanded: false });
+			}
+		} else {
+			// What is still unanswered now was being worked out when this cell asked for it: a cycle.
+			sheet.memo.set(key, evaluateAst(sheet, ast));
+			visiting.delete(key);
+			stack.pop();
+		}
+	}
+	return sheet.memo.get(`${rowId}.${colId}`)!;
+}
+
+function rangeIds<T extends { id: string }>(list: T[], i1: number | undefined, i2: number | undefined): string[] | null {
+	if (i1 === undefined || i2 === undefined) return null;
 	const lo = Math.min(i1, i2), hi = Math.max(i1, i2);
 	const ids: string[] = [];
 	for (let i = lo; i <= hi; i++) { const x = list[i]; if (x) ids.push(x.id); }
 	return ids;
 }
 
-function evaluateAst(
-	model: TableModelV2, ast: AstNode, visiting: Set<string>, memo: Map<string, CellOutcome>,
-): NumericOutcome {
+function evaluateAst(sheet: Sheet, ast: AstNode): NumericOutcome {
+	const read = (rowId: string, colId: string): CellOutcome => sheet.memo.get(`${rowId}.${colId}`) ?? { kind: 'error', code: '#CIRCULAR!' };
 	switch (ast.kind) {
 		case 'num':
 			return { kind: 'number', value: ast.value };
 		case 'neg': {
-			const v = evaluateAst(model, ast.operand, visiting, memo);
+			const v = evaluateAst(sheet, ast.operand);
 			return v.kind === 'error' ? v : { kind: 'number', value: -v.value };
 		}
 		case 'ref':
-			return toNumeric(resolveCellOutcome(model, ast.rowId, ast.colId, visiting, memo));
+			return toNumeric(read(ast.rowId, ast.colId));
 		case 'binop': {
-			const l = evaluateAst(model, ast.left, visiting, memo);
+			const l = evaluateAst(sheet, ast.left);
 			if (l.kind === 'error') return l;
-			const r = evaluateAst(model, ast.right, visiting, memo);
+			const r = evaluateAst(sheet, ast.right);
 			if (r.kind === 'error') return r;
 			switch (ast.op) {
 				case '+': return { kind: 'number', value: l.value + r.value };
@@ -263,14 +306,14 @@ function evaluateAst(
 			break;
 		}
 		case 'call': {
-			const rowIds = rangeIds(model.rows, ast.startRowId, ast.endRowId);
-			const colIds = rangeIds(model.columns, ast.startColId, ast.endColId);
+			const rowIds = rangeIds(sheet.model.rows, sheet.rows.get(ast.startRowId)?.at, sheet.rows.get(ast.endRowId)?.at);
+			const colIds = rangeIds(sheet.model.columns, sheet.cols.get(ast.startColId), sheet.cols.get(ast.endColId));
 			if (!rowIds || !colIds) return { kind: 'error', code: '#REF!' };
 			const values: number[] = [];
 			let nonEmptyCount = 0;
 			for (const rId of rowIds) {
 				for (const cId of colIds) {
-					const outcome = resolveCellOutcome(model, rId, cId, visiting, memo);
+					const outcome = read(rId, cId);
 					if (outcome.kind === 'error') return outcome; // propagate, don't silently drop
 					if (outcome.kind === 'number') { values.push(outcome.value); nonEmptyCount++; }
 					else if (outcome.kind === 'text') { nonEmptyCount++; }
@@ -282,8 +325,8 @@ function evaluateAst(
 				case 'AVG':   return values.length === 0
 					? { kind: 'error', code: '#VALUE!' }
 					: { kind: 'number', value: values.reduce((a, b) => a + b, 0) / values.length };
-				case 'MIN':   return values.length === 0 ? { kind: 'error', code: '#VALUE!' } : { kind: 'number', value: Math.min(...values) };
-				case 'MAX':   return values.length === 0 ? { kind: 'error', code: '#VALUE!' } : { kind: 'number', value: Math.max(...values) };
+				case 'MIN':   return values.length === 0 ? { kind: 'error', code: '#VALUE!' } : { kind: 'number', value: values.reduce((a, b) => Math.min(a, b)) };
+				case 'MAX':   return values.length === 0 ? { kind: 'error', code: '#VALUE!' } : { kind: 'number', value: values.reduce((a, b) => Math.max(a, b)) };
 				case 'COUNT': return { kind: 'number', value: nonEmptyCount };
 			}
 		}
@@ -306,14 +349,12 @@ export function formatNumber(x: number): string {
  *  call starts a fresh visiting-set/memo pair — see recomputeFormulas for the
  *  table-wide entry point that actually gets called from the app. */
 export function evaluateFormula(model: TableModelV2, rowId: string, colId: string): string {
-	const row = model.rows.find(r => r.id === rowId);
-	const formulaSrc = row?.formulas?.[colId];
-	if (!formulaSrc) return '';
-	const memo = new Map<string, CellOutcome>();
-	const visiting = new Set<string>([`${rowId}.${colId}`]);
-	const ast = parseFormula(formulaSrc);
-	if (!ast) return '#VALUE!';
-	const result = evaluateAst(model, ast, visiting, memo);
+	return formulaValue(openSheet(model), rowId, colId);
+}
+
+function formulaValue(sheet: Sheet, rowId: string, colId: string): string {
+	if (!sheet.rows.get(rowId)?.row.formulas?.[colId] || !sheet.cols.has(colId)) return '';
+	const result = toNumeric(resolveCellOutcome(sheet, rowId, colId, new Set()));
 	return result.kind === 'error' ? result.code : formatNumber(result.value);
 }
 
@@ -325,13 +366,16 @@ export function evaluateFormula(model: TableModelV2, rowId: string, colId: strin
  * and the end of `parseTable`/`parseWorkbook` (so a freshly loaded note is
  * never stale even if its YAML was hand-edited). No persistent dependency
  * graph — each cell's evaluation independently walks whatever it references,
- * with its own visiting-set for cycle detection (see resolveCellOutcome).
+ * sharing what has already been worked out
+ * (see resolveCellOutcome).
  */
 export function recomputeFormulas(model: TableModelV2): void {
+	// Read before anything is written: a value is computed from the others as they are, never from a rounded copy.
+	const sheet = openSheet(model);
+	const results: [RowDefV2, string, string][] = [];
 	for (const row of model.rows) {
 		if (!row.formulas) continue;
-		for (const colId of Object.keys(row.formulas)) {
-			row.cells[colId] = evaluateFormula(model, row.id, colId);
-		}
+		for (const colId of Object.keys(row.formulas)) results.push([row, colId, formulaValue(sheet, row.id, colId)]);
 	}
+	for (const [row, colId, value] of results) row.cells[colId] = value;
 }

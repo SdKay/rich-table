@@ -11,10 +11,22 @@
 const SAFE_URL = /^(https?:|mailto:)/i;
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/;
 const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
-const HEADING = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+const HEADING = /^ {0,3}(#{1,6})(?=\s)/;
 const QUOTE = /^ {0,3}>/;
 
 type Doc = Document;
+
+/** The level and text of a heading line. The closing hashes are trimmed by hand: a pattern for them backtracks without end on a run of spaces. */
+export function headingParts(row: string): [number, string] | null {
+	const open = HEADING.exec(row);
+	if (!open) return null;
+	const rest = row.slice(open[0].length).trim();
+	let end = rest.length;
+	while (end > 0 && rest[end - 1] === '#') end--;
+	// Closing hashes are set off by a space; `C#` keeps its own.
+	const closed = end < rest.length && (end === 0 || /\s/.test(rest[end - 1]!));
+	return [open[1]!.length, closed ? rest.slice(0, end).trimEnd() : rest];
+}
 
 /** Index of the `)` that closes the `(` before `from`, counting nested parentheses; -1 when there is none. */
 function closingParen(text: string, from: number): number {
@@ -182,10 +194,10 @@ function blocks(doc: Doc, rows: string[], parent: Node): void {
 			parent.appendChild(pre);
 			continue;
 		}
-		const heading = HEADING.exec(row);
+		const heading = headingParts(row);
 		if (heading) {
-			const h = doc.createElement(`h${heading[1]!.length}`);
-			inline(doc, heading[2]!, h);
+			const h = doc.createElement(`h${heading[0]}`);
+			inline(doc, heading[1], h);
 			parent.appendChild(h);
 			i++;
 			continue;

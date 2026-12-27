@@ -10,7 +10,8 @@
  * WPS/Sheets exports don't trigger, since they write raw UTF-8 instead).
  */
 import { describe, it, expect } from 'vitest';
-import { createWorkbook, addWorksheet, workbookToBytes } from '@office-kit/xlsx/workbook';
+import { createWorkbook, addWorksheet } from '@office-kit/xlsx/workbook';
+import { workbookToBytes } from '@office-kit/xlsx/io';
 import { setCell, mergeCells, freezePanes } from '@office-kit/xlsx/worksheet';
 import { setBold, setFontColor, setCellBackgroundColor } from '@office-kit/xlsx/styles';
 import { saveWorkbook, toArrayBuffer } from '@office-kit/xlsx/io';
@@ -329,5 +330,25 @@ describe('numeric XML character references in inline-string cells (office-kit/xl
 		const bytes = buildNumericEntityFixture();
 		const model = asSingle(await readXlsxAsModel(bytes));
 		expect(model.columns[0]!.name).toBe('任务');
+	});
+});
+
+describe('readXlsxAsModel — a sheet far larger than a note can show', () => {
+	const far = async (row: number, col: number): Promise<ArrayBuffer> => {
+		const wb = createWorkbook();
+		const ws = addWorksheet(wb, 'far');
+		setCell(ws, 1, 1, 'a');
+		setCell(ws, row, col, 'z');
+		return (await workbookToBytes(wb)) as unknown as ArrayBuffer;
+	};
+
+	it('is refused rather than built, when its cells would not fit', async () => {
+		await expect(readXlsxAsModel(await far(1048576, 16384))).rejects.toThrow(/too large/i);
+		await expect(readXlsxAsModel(await far(3000, 200))).rejects.toThrow(/too large/i);
+	});
+
+	it('is read when it is long but narrow', async () => {
+		const model = asSingle(await readXlsxAsModel(await far(20000, 2)));
+		expect(model.rows).toHaveLength(19999);
 	});
 });
