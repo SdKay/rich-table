@@ -148,6 +148,29 @@ test('a page that is not Obsidian can hand a drawing over to the one that replac
 	} finally { await browser.close(); }
 });
 
+// A page is not Obsidian: it gives no element border-box and it shows its scrollbars, which a headless browser hides.
+test('the sheet tabs fit the status bar on a page with its own box model and visible scrollbars', async () => {
+	const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+	try {
+		const page = await browser.newPage();
+		await page.setContent('<!doctype html><html lang="en"><body style="line-height:22px"><div id="host"></div></body></html>');
+		await page.addStyleTag({ path: join(pkg(), 'dist/theme-defaults.css') });
+		await page.addStyleTag({ path: join(pkg(), 'dist/rich-table.css') });
+		await page.addScriptTag({ path: join(pkg(), 'dist/embed.iife.js') });
+		await page.evaluate(async block => {
+			document.getElementById('host').innerHTML = window.RichTable.placeholderHtml(block);
+			await window.RichTable.mountEmbeds(document);
+		}, BLOCK);
+		await page.waitForTimeout(300);
+		const sizes = await page.evaluate(() => {
+			const strip = document.querySelector('.bt-status-tabs .bt-sheet-tabbar');
+			return { scrolls: [strip.scrollWidth - strip.clientWidth, strip.scrollHeight - strip.clientHeight], tab: document.querySelector('.bt-sheet-tab').getBoundingClientRect().height, bar: strip.getBoundingClientRect().height };
+		});
+		assert.deepEqual(sizes.scrolls, [0, 0], 'the strip has nothing to scroll');
+		assert.ok(sizes.tab <= sizes.bar + 0.5, `a tab (${sizes.tab}) is no taller than its strip (${sizes.bar}), so its underline shows`);
+	} finally { await browser.close(); }
+});
+
 test('the checks a host author runs on a Host pass for the default Host, driven through the page as a user would', async () => {
 	writeFileSync(join(project, 'check.mjs'), `
 		import { createDefaultHost, createScope } from '@sdkxyx/rich-table-render';

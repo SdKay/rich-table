@@ -113,6 +113,11 @@
  * available width and visibly shifting the (centered) table sideways with
  * no change to its own size at all — reported as unacceptable regardless of
  * whether the strips themselves stay positioned correctly through it. */
+/* The sizes below are written for border-box, which Obsidian gives every element and another page does not. With no
+ * specificity, so nothing that sets its own box is changed. */
+:where(.bt-render-root-shell, .bt-render-root-shell *, .bt-cell-panel, .bt-cell-panel *, .bt-host-notice) {
+	box-sizing: border-box;
+}
 /* The whole top reservation (see TOP_STRIP_PAD in renderer.ts) comes from the one
  * --bt-sel-pad value. Doubled class: a host stylesheet padding every div (e.g.
  * `.markdown-rendered div`) must not win. Applies to every table, read-only too. */
